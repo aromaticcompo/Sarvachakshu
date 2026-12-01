@@ -1,5 +1,5 @@
 import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, Crosshair, MapPin, Radar, ShieldAlert } from 'lucide-react'
-import { byWindow, clock, date, impact, reports, topics } from './data'
+import { byWindow, clock, dataSource, date, impact, reports, topics } from './data'
 
 const levelName = ['LOW', 'ELEVATED', 'HIGH']
 const isCorroborated = r => r.verification.startsWith('Corroborated')
@@ -38,6 +38,7 @@ export default function Home() {
         <small>OVERALL POSTURE</small>
         <strong>{levelName[posture]}</strong>
         <span>As of {date.format(clock)} IST</span>
+        <span className={'feed ' + dataSource}>FEED: {dataSource === 'neon' ? 'NEON POSTGRES · LIVE' : 'BUNDLED SAMPLE'}</span>
       </div>
     </section>
 

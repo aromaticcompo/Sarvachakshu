@@ -521,3 +521,5 @@ thead { background: #0b1117 !important; }
   .ops-bars li { grid-template-columns: 110px 1fr 30px; }
 }
 .ops-panel td.nowrap svg { display: inline; vertical-align: -1px; margin-right: 3px; }
+.posture .feed { margin-top: 4px; font-size: 10px; letter-spacing: .12em; color: #7d8d9a; }
+.posture .feed.neon { color: #2ee08a; }

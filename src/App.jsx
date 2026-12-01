@@ -21,15 +21,37 @@ const routeState = (hash = location.hash) => {
   return { page: page === 'dashboard' ? 'explore' : page || 'home', params: new URLSearchParams(query) }
 }
 
+const clientId = (() => {
+  try {
+    let id = localStorage.getItem('sarvachakshu-client')
+    if (!id) { id = crypto.randomUUID(); localStorage.setItem('sarvachakshu-client', id) }
+    return id
+  } catch { return crypto.randomUUID() }
+})()
+
 export function useStored(key) {
   const [value, setValue] = useState(() => {
     try { return JSON.parse(localStorage.getItem('sarvachakshu-india-' + key)) ?? [] }
     catch { return [] }
   })
+  const loaded = useRef(false)
+  const endpoint = './api/preferences?client=' + clientId + '&key=' + encodeURIComponent(key)
+  useEffect(() => {
+    // Pull the copy saved in Neon; keep the local copy if the API is unavailable.
+    fetch(endpoint).then(res => res.ok ? res.json() : null)
+      .then(data => { if (Array.isArray(data?.value)) setValue(data.value) })
+      .catch(() => {})
+      .finally(() => { loaded.current = true })
+  }, [endpoint])
   useEffect(() => {
     try { localStorage.setItem('sarvachakshu-india-' + key, JSON.stringify(value)) }
     catch { /* Preferences remain available for this session. */ }
-  }, [key, value])
+    if (!loaded.current) return
+    const timer = setTimeout(() => fetch(endpoint, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value }),
+    }).catch(() => {}), 400)
+    return () => clearTimeout(timer)
+  }, [key, value, endpoint])
   return [value, setValue]
 }
 

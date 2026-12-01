@@ -31,7 +31,7 @@ export const cities = {
 export const regions = Object.keys(cities).map(city => cities[city][2])
   .filter((region, index, list) => list.indexOf(region) === index).sort()
 
-export const reports = [
+export let reports = [
   ['Chennai', 1, 2.5, 2, 'Coastal rain brings waterlogging to low-lying Chennai streets', 'A sample weather bulletin describes slow traffic near drainage works and the opening of municipal help desks in affected wards.'],
   ['Delhi', 0, 4, 1, 'Delhi Metro adds early services for a maintenance weekend', 'A demo service notice describes extra departures on the busiest interchange corridors while overnight work is completed.'],
   ['Mumbai', 2, 7, 0, 'Mumbai freight operators trial staggered gate appointments', 'The sample pilot staggers arrivals at city freight yards to reduce daytime queues and improve turnaround times.'],
@@ -74,7 +74,7 @@ export function byWindow(report, hours, offset = 0) {
   return age >= offset && age < offset + hours
 }
 
-export const instruments = [
+export let instruments = [
   ['RELIANCE', 'Reliance Industries', 'NSE', 'Energy', 1418.75, 2.18],
   ['TCS', 'Tata Consultancy Services', 'NSE', 'Technology', 3440.20, -1.08],
   ['HDFCBANK', 'HDFC Bank', 'NSE', 'Financials', 920.30, 0.61],
@@ -92,3 +92,28 @@ export const sources = [
   ['National Stock Exchange', 'NSE instrument and exchange information', 'https://www.nseindia.com/'],
   ['BSE', 'BSE instrument and exchange information', 'https://www.bseindia.com/'],
 ]
+
+export let dataSource = 'bundled'
+
+// Replace the bundled sample data with rows from Neon when the API is available.
+export async function loadData() {
+  try {
+    const [r, m] = await Promise.all([
+      fetch('./api/reports').then(res => res.ok ? res.json() : Promise.reject(res.status)),
+      fetch('./api/markets').then(res => res.ok ? res.json() : Promise.reject(res.status)),
+    ])
+    if (r.reports?.length) {
+      reports = r.reports.map(row => ({
+        id: row.id, city: row.city, region: row.region, topic: row.topic, severity: row.severity,
+        title: row.title, summary: row.summary, verification: row.verification,
+        reported: new Date(row.reported_at), occurred: row.occurred_at ? new Date(row.occurred_at) : null,
+      }))
+    }
+    if (m.instruments?.length) {
+      instruments = m.instruments.map(row => [row.symbol, row.name, row.exchange, row.sector, row.price, row.change_pct])
+    }
+    dataSource = 'neon'
+  } catch {
+    dataSource = 'bundled'
+  }
+}
