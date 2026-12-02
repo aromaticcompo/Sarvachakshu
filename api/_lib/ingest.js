@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
 import { XMLParser } from 'fast-xml-parser'
 import { sql } from './db.js'
-import { sources } from './sources.js'
+import { blockedOutlets, sources } from './sources.js'
+
+const blocked = new RegExp(blockedOutlets.map(o => o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i')
 import { tag } from './tag.js'
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', textNodeName: '#text' })
@@ -56,6 +58,7 @@ export async function ingest() {
     report[s.name] = r.value.length
     for (const item of r.value.slice(0, 40)) {
       if (!item.title || !item.link) continue
+      if (blockedOutlets.length && (blocked.test(item.outlet || '') || blocked.test(item.title))) continue
       const key = item.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').slice(0, 90)
       if (seenTitles.has(key)) continue
       seenTitles.add(key)
@@ -75,6 +78,10 @@ export async function ingest() {
       ON CONFLICT (id) DO NOTHING`
   }
   await sql`DELETE FROM feed_items WHERE published_at < now() - interval '14 days'`
+  for (const outlet of blockedOutlets) {
+    const like = '%' + outlet + '%'
+    await sql`DELETE FROM feed_items WHERE outlet ILIKE ${like} OR title ILIKE ${like}`
+  }
   await sql`INSERT INTO feed_runs (report) VALUES (${JSON.stringify(report)}::jsonb)`
   await sql`DELETE FROM feed_runs WHERE ran_at < now() - interval '2 days'`
   return { inserted: rows.length, report }

@@ -26,3 +26,6 @@ export const sources = [
   { name: 'YouTube · WION', kind: 'youtube', url: yt('UC_gUM8rL-Lrg6O3adPW9K1g') },
   { name: 'YouTube · DD News', kind: 'youtube', url: yt('UCKwucPzHZ7zCUIf7If-Wo1g') },
 ]
+
+// Outlets to exclude (matched case-insensitively against the outlet name or the title suffix).
+export const blockedOutlets = ['Al Arabiya']
