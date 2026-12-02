@@ -10,11 +10,7 @@ export const sources = [
   { name: 'Times of India', kind: 'news', url: 'https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms' },
   { name: 'NDTV', kind: 'news', url: 'https://feeds.feedburner.com/ndtvnews-india-news' },
   { name: 'India Today', kind: 'news', url: 'https://www.indiatoday.in/rss/1206514' },
-  { name: 'News18', kind: 'news', url: 'https://www.news18.com/commonfeeds/v1/eng/rss/india.xml' },
   { name: 'Scroll', kind: 'news', url: 'https://feeds.feedburner.com/ScrollinArticles.rss' },
-  { name: 'The Print', kind: 'news', url: 'https://theprint.in/feed/' },
-  { name: 'Deccan Herald', kind: 'news', url: 'https://www.deccanherald.com/india/rssfeed.xml' },
-  { name: 'PIB', kind: 'news', url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3' },
 
   // Google News topic searches (India edition)
   ...[
@@ -28,7 +24,5 @@ export const sources = [
   { name: 'YouTube · NDTV', kind: 'youtube', url: yt('UCZFMm1mMw0F81Z37aaEzTUA') },
   { name: 'YouTube · India Today', kind: 'youtube', url: yt('UCYPvAwZP8pZhSMW8qs7cVCw') },
   { name: 'YouTube · WION', kind: 'youtube', url: yt('UC_gUM8rL-Lrg6O3adPW9K1g') },
-  { name: 'YouTube · The Hindu', kind: 'youtube', url: yt('UC7Y8Q4sk-ZlJjzk2D3j2u1Q') },
-  { name: 'YouTube · Hindustan Times', kind: 'youtube', url: yt('UCVIhtnySwyX0USLvCvyLTMw') },
   { name: 'YouTube · DD News', kind: 'youtube', url: yt('UCKwucPzHZ7zCUIf7If-Wo1g') },
 ]
