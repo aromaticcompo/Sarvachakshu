@@ -36,3 +36,10 @@ If the API is unreachable (e.g. the GitHub Pages copy), the site falls back to t
 `/api/feed` pulls public feeds listed in `api/_lib/sources.js` (Indian news outlet RSS, Google News India searches, YouTube channel feeds), deduplicates them, auto-tags city/state, category and impact by keyword (`api/_lib/tag.js`) and stores them in Neon (`feed_items`, kept 14 days). It refreshes when the last fetch is older than 15 minutes, plus a daily Vercel Cron call to `/api/ingest`. Located items appear on the map and in the priority queue; all items appear in the Overview's live feed. Keyword tags are automatic and can be wrong.
 
 X/Twitter and Instagram are not included: they do not offer free access to other accounts' posts.
+
+## Restricted access
+Every page and API route is behind `middleware.js`. Visitors see `/gate.html` and must enter a **one-time 6-digit code**; the owner signs in with `OWNER_PASSWORD` (Vercel environment variable) and generates codes on the **Access** page (key icon in the header).
+
+- Guest sessions end after **15 minutes of inactivity**; the owner's after 7 days. Unused codes expire after 24 hours.
+- Sessions live in Neon (`auth_sessions`, `access_codes`); the owner can end sessions or revoke codes at any time.
+- 8 failed attempts from one IP within 15 minutes are blocked.

@@ -2,17 +2,18 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   ArrowDownToLine, ArrowUpRight, Bell, Bookmark, ChartNoAxesCombined,
   Clock3, CloudRain, Landmark, ShieldAlert, TriangleAlert,
-  MapPin, Radio, Eye, Search, SlidersHorizontal, TrainFront, X,
+  KeyRound, LogOut, MapPin, Radio, Eye, Search, SlidersHorizontal, TrainFront, X,
 } from 'lucide-react'
 import Home from './Home'
-import { Analyst, Briefings, Markets, Modules, Sources, Watchlist } from './Pages'
+import { Access, Analyst, Briefings, Markets, Modules, Sources, Watchlist } from './Pages'
+import { logout, sessionRole, useIdleTimeout } from './session'
 import { byWindow, clock, dataSource, date, impact, matches, regions, reports, topics } from './data'
 
 const IndiaMap = lazy(() => import('./IndiaMap'))
 const routes = [
   ['Overview', 'home'], ['Map', 'explore'], ['Intel briefs', 'briefings'],
   ['Markets', 'markets'], ['Sources', 'sources'], ['Analyst', 'analyst'],
-  ['Watchlist', 'watchlist'], ['Modules', 'modules'],
+  ['Watchlist', 'watchlist'], ['Modules', 'modules'], ['Access', 'access'],
 ]
 const icons = [ShieldAlert, TriangleAlert, TrainFront, CloudRain, ChartNoAxesCombined, Landmark, Bell]
 const windows = [[6, '6h'], [24, '24h'], [72, '72h'], [168, '7d'], [336, '14d'], [720, '30d']]
@@ -139,6 +140,8 @@ export function ReportRow({ report, open, toggle, saved }) {
 const defaults = { hours: 72, region: '', topics: [], impact: 0, verified: false }
 
 export default function App() {
+  useIdleTimeout()
+  const isOwner = sessionRole() === 'owner'
   const [route, setRoute] = useState(() => routeState())
   const [filters, setFilters] = useState(() => {
     const topic = route.params.get('topic')
@@ -154,7 +157,7 @@ export default function App() {
   const query = route.params.get('q') || ''
   const detailId = route.params.get('event')
   const detail = reports.find(report => report.id === detailId)
-  const page = routes.some(([, id]) => id === route.page) ? route.page : 'home'
+  const page = routes.some(([, id]) => id === route.page) && (route.page !== 'access' || isOwner) ? route.page : 'home'
 
   useEffect(() => {
     function change(event) {
@@ -237,6 +240,8 @@ export default function App() {
           else location.hash = 'explore' + (value ? '?' + new URLSearchParams({ q: value }) : '')
         }}><Search size={16} /><input aria-label="Search India reports" type="search" placeholder="Search India reports…" value={globalSearch} onChange={event => setGlobalSearch(event.target.value)} /></form>
         <a className="top-icon icon-button" href="#watchlist" aria-label="Open watchlist"><Bookmark size={17} /></a>
+        {isOwner && <a className="top-icon icon-button" href="#access" aria-label="Manage access codes" title="Access codes"><KeyRound size={17} /></a>}
+        {sessionRole() && <button className="top-icon icon-button" onClick={() => logout()} aria-label="Sign out" title="Sign out"><LogOut size={17} /></button>}
       </div>
     </header>
     <main id="main-content" className={page === 'home' ? 'home-main' : 'website-page'} tabIndex={-1}>
@@ -280,10 +285,11 @@ export default function App() {
         {page === 'watchlist' && <Watchlist {...rowProps} />}
         {page === 'sources' && <Sources />}
         {page === 'modules' && <Modules />}
+        {page === 'access' && isOwner && <Access />}
     </main>
     <footer className="website-footer">
       <div><a href="#home" className="footer-brand">Sarvachakshu India</a><p>Open-source situational monitoring · India · synthetic dataset</p></div>
-      <nav aria-label="Site information">{routes.slice(4).map(([label, id]) => <a key={id} href={'#' + id}>{label}</a>)}</nav>
+      <nav aria-label="Site information">{routes.slice(4).filter(([, id]) => id !== 'access' || isOwner).map(([label, id]) => <a key={id} href={'#' + id}>{label}</a>)}</nav>
     </footer>
     {mobileFilters && <Modal label="Report filters" onClose={() => setMobileFilters(false)}><Filters {...{ filters, set, clear }} /><button className="primary-button" onClick={() => setMobileFilters(false)}>Done</button></Modal>}
     {detail && <Modal label="Event details" onClose={() => update('event', '')}>

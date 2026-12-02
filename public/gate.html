@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#0b1117" />
+<title>Sarvachakshu · Restricted access</title>
+<style>
+  :root { --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: radial-gradient(circle at 50% 30%, #0f1d28, #0b1117 60%); color: #c9d4dd; font: 14px "Inter", "Segoe UI", sans-serif; }
+  main { width: min(420px, 92vw); border: 1px solid #1c2731; background: #0f161d; padding: 30px 28px 24px; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+  .brand span { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #1e4a66; background: #0f2433; color: #3fb8ff; }
+  .brand strong { display: block; font: 700 15px var(--mono); letter-spacing: .14em; color: #e6edf3; }
+  .brand small { font: 10px var(--mono); letter-spacing: .14em; color: #3fb8ff; }
+  .tag { display: flex; align-items: center; gap: 8px; font: 600 10.5px var(--mono); letter-spacing: .18em; color: #f0a63a; margin: 0 0 8px; }
+  .tag i { width: 7px; height: 7px; border-radius: 50%; background: #f0a63a; }
+  h1 { margin: 0 0 6px; font: 700 20px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: #e6edf3; }
+  p.sub { margin: 0 0 22px; color: #7d8d9a; line-height: 1.55; }
+  .digits { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 16px; }
+  .digits input { width: 100%; height: 56px; text-align: center; font: 700 24px var(--mono); color: #e6edf3; background: #0b1117; border: 1px solid #24323e; outline: none; }
+  .digits input:focus { border-color: #3fb8ff; box-shadow: 0 0 0 3px #3fb8ff22; }
+  input.pw { width: 100%; height: 46px; padding: 0 12px; font: 15px var(--mono); color: #e6edf3; background: #0b1117; border: 1px solid #24323e; outline: none; margin-bottom: 16px; }
+  input.pw:focus { border-color: #3fb8ff; }
+  button.go { width: 100%; height: 44px; border: 1px solid #3fb8ff; background: #0f3550; color: #e6f6ff; font: 700 12px var(--mono); letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
+  button.go:disabled { opacity: .5; cursor: default; }
+  .msg { min-height: 20px; margin: 12px 0 0; font: 12px var(--mono); color: #ff7375; }
+  .msg.ok { color: #2ee08a; }
+  .foot { display: flex; justify-content: space-between; margin-top: 20px; padding-top: 14px; border-top: 1px solid #1c2731; font: 11px var(--mono); color: #5c6b77; }
+  .foot a { color: #7d8d9a; cursor: pointer; text-decoration: none; }
+  .foot a:hover { color: #3fb8ff; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></span>
+    <div><strong>SARVACHAKSHU</strong><small>सर्वचक्षु · OSINT · INDIA</small></div></div>
+
+  <form id="code-form" autocomplete="off">
+    <p class="tag"><i></i> RESTRICTED ACCESS</p>
+    <h1>Verify session</h1>
+    <p class="sub">Enter the 6-digit access code you were given. Codes work once, and your session ends after 15 minutes of inactivity.</p>
+    <div class="digits" id="digits" aria-label="6-digit access code">
+      <input inputmode="numeric" maxlength="1" aria-label="Digit 1" autofocus /><input inputmode="numeric" maxlength="1" aria-label="Digit 2" /><input inputmode="numeric" maxlength="1" aria-label="Digit 3" /><input inputmode="numeric" maxlength="1" aria-label="Digit 4" /><input inputmode="numeric" maxlength="1" aria-label="Digit 5" /><input inputmode="numeric" maxlength="1" aria-label="Digit 6" />
+    </div>
+    <button class="go" type="submit" disabled>Verify</button>
+  </form>
+
+  <form id="owner-form" hidden>
+    <p class="tag"><i></i> OWNER SIGN-IN</p>
+    <h1>Owner access</h1>
+    <p class="sub">Sign in with the owner password to manage access codes.</p>
+    <input class="pw" type="password" name="password" autocomplete="current-password" placeholder="Owner password" aria-label="Owner password" />
+    <button class="go" type="submit">Sign in</button>
+  </form>
+
+  <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  <div class="foot"><span id="note">Unauthorised access is not permitted.</span><a id="switch">Owner sign-in</a></div>
+</main>
+<script>
+  const boxes = [...document.querySelectorAll('#digits input')]
+  const codeForm = document.getElementById('code-form'), ownerForm = document.getElementById('owner-form')
+  const msg = document.getElementById('msg'), sw = document.getElementById('switch'), go = codeForm.querySelector('button')
+  const code = () => boxes.map(b => b.value).join('')
+  const sync = () => { go.disabled = !/^\d{6}$/.test(code()) }
+  if (new URLSearchParams(location.search).get('expired')) msg.textContent = 'Session expired after inactivity. Enter a new code.'
+
+  boxes.forEach((b, i) => {
+    b.addEventListener('input', () => {
+      b.value = b.value.replace(/\D/g, '').slice(-1)
+      if (b.value && boxes[i + 1]) boxes[i + 1].focus()
+      sync(); if (/^\d{6}$/.test(code())) codeForm.requestSubmit()
+    })
+    b.addEventListener('keydown', e => {
+      if (e.key === 'Backspace' && !b.value && boxes[i - 1]) boxes[i - 1].focus()
+      if (e.key === 'ArrowLeft' && boxes[i - 1]) boxes[i - 1].focus()
+      if (e.key === 'ArrowRight' && boxes[i + 1]) boxes[i + 1].focus()
+    })
+    b.addEventListener('paste', e => {
+      const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6)
+      if (!d) return
+      e.preventDefault(); d.split('').forEach((c, j) => { if (boxes[j]) boxes[j].value = c })
+      boxes[Math.min(d.length, 5)].focus(); sync(); if (d.length === 6) codeForm.requestSubmit()
+    })
+  })
+
+  async function submit(action, payload, button) {
+    button.disabled = true; msg.className = 'msg'; msg.textContent = 'Verifying…'
+    try {
+      const res = await fetch('/api/auth?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Verification failed')
+      msg.className = 'msg ok'; msg.textContent = 'Verified. Loading…'
+      location.replace('/' + location.hash)
+    } catch (err) {
+      msg.textContent = err.message
+      if (action === 'code') { boxes.forEach(b => (b.value = '')); boxes[0].focus() }
+      button.disabled = action === 'code'
+    }
+  }
+  codeForm.addEventListener('submit', e => { e.preventDefault(); if (/^\d{6}$/.test(code())) submit('code', { code: code() }, go) })
+  ownerForm.addEventListener('submit', e => { e.preventDefault(); submit('owner', { password: ownerForm.password.value }, ownerForm.querySelector('button')) })
+  sw.addEventListener('click', () => {
+    const toOwner = ownerForm.hidden
+    ownerForm.hidden = !toOwner; codeForm.hidden = toOwner; msg.textContent = ''
+    sw.textContent = toOwner ? 'Use access code' : 'Owner sign-in'
+    ;(toOwner ? ownerForm.password : boxes[0]).focus()
+  })
+</script>
+</body>
+</html>

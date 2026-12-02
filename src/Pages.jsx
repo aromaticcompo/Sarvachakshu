@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowUpRight, Bookmark, Check, ChevronRight, Database, FileText, Printer, Sparkles, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowUpRight, Bookmark, Check, ChevronRight, Copy, Database, FileText, KeyRound, Printer, Sparkles, Trash2, UserX } from 'lucide-react'
 import { ReportRow, useStored } from './App'
 import { byWindow, cities, clock, dataSource, date, hour, impact as impactLabel, instruments, matches, regions, reports, rupees, sources, topics } from './data'
 
@@ -209,5 +209,58 @@ export function Modules() {
     <div className="module-grid">{modules.map(([title, id, status, copy]) => <a className="panel content-panel module" key={id} href={'#' + id}>
       <span className="small-pill"><Check size={14} />{status}</span><h2>{title} <ArrowUpRight size={17} /></h2><p>{copy}</p>
     </a>)}</div>
+  </>
+}
+
+export function Access() {
+  const [data, setData] = useState({ codes: [], sessions: [], guestIdleMinutes: 15 })
+  const [label, setLabel] = useState('')
+  const [fresh, setFresh] = useState(null)
+  const [copied, setCopied] = useState(false)
+  const load = () => fetch('/api/auth?action=codes', { cache: 'no-store' }).then(r => r.json()).then(setData).catch(() => {})
+  useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t) }, [])
+  const post = (action, payload) => fetch('/api/auth?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(r => r.json())
+  const generate = async event => {
+    event.preventDefault()
+    const result = await post('codes', { label })
+    setFresh(result); setCopied(false); setLabel(''); load()
+  }
+  const revoke = async payload => { await post('revoke', payload); load() }
+  const status = c => c.revoked ? 'REVOKED' : c.used_at ? 'USED' : new Date(c.expires_at) < new Date() ? 'EXPIRED' : 'ACTIVE'
+  return <>
+    <PageHeading title="Access control" description={'Share a one-time 6-digit code to let someone in. Guest sessions end after ' + data.guestIdleMinutes + ' minutes of inactivity; unused codes expire after 24 hours.'} />
+    <div className="access-grid">
+      <section className="panel content-panel">
+        <h2><KeyRound size={16} /> Generate access code</h2>
+        <form className="access-form" onSubmit={generate}>
+          <input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} placeholder="Who is it for? (optional)" aria-label="Label for this code" />
+          <button className="primary-button" type="submit">Generate code</button>
+        </form>
+        {fresh?.code && <div className="fresh-code">
+          <small>ONE-TIME CODE · VALID UNTIL {date.format(new Date(fresh.expiresAt))} IST</small>
+          <strong>{fresh.code.slice(0, 3)} {fresh.code.slice(3)}</strong>
+          <button onClick={() => { navigator.clipboard?.writeText(fresh.code); setCopied(true) }}><Copy size={14} /> {copied ? 'Copied' : 'Copy'}</button>
+          <p>This code is shown only once. It stops working after first use.</p>
+        </div>}
+      </section>
+      <section className="panel content-panel">
+        <h2><UserX size={16} /> Active guest sessions <span className="count">{data.sessions.length}</span></h2>
+        {!data.sessions.length && <p className="muted">No guests are signed in.</p>}
+        <ul className="access-list">{data.sessions.map(s => <li key={s.id}>
+          <div><strong>{s.label || 'Guest'}</strong><small>Since {date.format(new Date(s.created_at))} · last active {date.format(new Date(s.last_seen))}</small></div>
+          <button onClick={() => revoke({ sessionPrefix: s.id })}>End session</button>
+        </li>)}</ul>
+        {data.sessions.length > 1 && <button className="danger" onClick={() => revoke({ all: true })}>End all guest sessions</button>}
+      </section>
+      <section className="panel content-panel access-wide">
+        <h2>Recent codes <span className="count">{data.codes.length}</span></h2>
+        {!data.codes.length && <p className="muted">No codes generated in the last 7 days.</p>}
+        <ul className="access-list">{data.codes.map(c => { const st = status(c); return <li key={c.id}>
+          <div><strong>{c.label || 'Unlabelled code'}</strong><small>Created {date.format(new Date(c.created_at))}{c.used_at ? ' · used ' + date.format(new Date(c.used_at)) : ' · expires ' + date.format(new Date(c.expires_at))}</small></div>
+          <span className={'code-status ' + st.toLowerCase()}>{st}</span>
+          {(st === 'ACTIVE' || st === 'USED') && <button onClick={() => revoke({ codeId: c.id })}>{st === 'USED' ? 'Revoke & sign out' : 'Revoke'}</button>}
+        </li> })}</ul>
+      </section>
+    </div>
   </>
 }
