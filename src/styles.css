@@ -535,3 +535,21 @@ thead { background: #0b1117 !important; }
 .feed-list small { display: flex; align-items: center; gap: 5px; margin-top: 3px; font: 10.5px var(--mono); color: #5c6b77; }
 .feed-list img { width: 88px; height: 50px; object-fit: cover; border: 1px solid #1c2731; }
 @media (max-width: 860px) { .feed-list li { grid-template-columns: 1fr; } .feed-list img { display: none; } }
+
+/* Intel briefs: spaced, scannable article cards */
+.briefing { padding: 22px 26px !important; }
+.brief-lede { color: #7d8d9a; margin: 6px 0 4px; }
+.brief-topic { border-top: 1px solid #1c2731 !important; margin-top: 26px !important; padding-top: 18px !important; }
+.brief-topic h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px !important; font: 700 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: #3fb8ff !important; }
+.brief-topic h3 span { font-size: 10.5px; color: #5c6b77; border: 1px solid #24323e; padding: 1px 7px; letter-spacing: .06em; }
+.brief-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.brief-item { padding: 14px 16px 14px 18px; background: #0c1319; border: 1px solid #18222b; border-left: 3px solid var(--level, #24323e); }
+.brief-item:hover { border-color: #24323e; background: #0e161d; }
+.brief-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 8px; font: 10.5px var(--mono); letter-spacing: .04em; color: #5c6b77; }
+.brief-meta span + span::before { content: '·'; margin-right: 14px; color: #2b3945; }
+.brief-meta .impact-label + span::before { content: none; }
+.brief-item .headline { display: inline; text-align: left; font-size: 15px !important; font-weight: 600; line-height: 1.45; color: #e6edf3 !important; background: none !important; border: 0 !important; padding: 0 !important; cursor: pointer; }
+.brief-item .headline:hover { color: #3fb8ff !important; }
+.brief-item .headline svg { display: inline; margin-left: 5px; vertical-align: -2px; opacity: .6; }
+.brief-summary { margin: 8px 0 0; color: #93a3b0; font-size: 13.5px; line-height: 1.65; max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media print { .brief-item { background: none; border: 0; border-left: 2px solid #999; break-inside: avoid; } .brief-summary { -webkit-line-clamp: unset; color: #333; } .brief-item .headline { color: #000 !important; } }

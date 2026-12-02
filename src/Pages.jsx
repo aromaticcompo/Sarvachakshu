@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowUpRight, Bookmark, Check, ChevronRight, Database, FileText, Printer, Sparkles, Trash2 } from 'lucide-react'
 import { ReportRow, useStored } from './App'
-import { byWindow, cities, clock, date, hour, instruments, matches, regions, reports, rupees, sources, topics } from './data'
+import { byWindow, cities, clock, dataSource, date, hour, impact as impactLabel, instruments, matches, regions, reports, rupees, sources, topics } from './data'
 
 function PageHeading({ title, description, children }) {
   return <div className="hero subpage-hero"><div><h1>{title}</h1><p>{description}</p></div>{children}</div>
@@ -127,12 +127,17 @@ export function Briefings({ open }) {
         {archive.map(offset => <button key={offset} aria-pressed={offset === day} onClick={() => setDay(offset)}><FileText size={16} />{date.format(new Date(+clock - offset * hour)).split(',')[0]}<ChevronRight size={15} /></button>)}
       </section>
       <article className="panel content-panel briefing">
-        <div className="eyebrow">SYNTHETIC BRIEFING</div><h2>India daily briefing</h2>
+        <div className="eyebrow">{dataSource === 'live' ? 'OPEN-SOURCE BRIEFING' : 'SYNTHETIC BRIEFING'}</div><h2>India daily briefing</h2>
         <p className="muted">{date.format(start)} to {date.format(cutoff)} IST</p>
-        <p>The archive contains {evidence.length} sample reports across {new Set(evidence.map(report => report.region)).size} states and territories in this period.</p>
-        {coverage.map(topic => <section key={topic} className="brief-topic"><h3>{topic}</h3>
-          {evidence.filter(report => report.topic === topic).map(report => <div key={report.id}><button className="headline" onClick={() => open(report.id)}>{report.title} <ArrowUpRight size={14} /></button><p>{report.summary}</p></div>)}
-        </section>)}
+        <p className="brief-lede">{evidence.length} reports across {new Set(evidence.map(report => report.region)).size} states and territories in this period.</p>
+        {coverage.map(topic => { const items = evidence.filter(report => report.topic === topic).sort((a, b) => b.severity - a.severity || b.reported - a.reported)
+          return <section key={topic} className="brief-topic"><h3>{topic}<span>{items.length}</span></h3>
+          <ul className="brief-items">{items.map(report => <li key={report.id} className={'brief-item level-' + report.severity}>
+            <p className="brief-meta"><span className={'impact-label level-' + report.severity}><i />{impactLabel[report.severity]}</span><span>{report.city}</span>{report.outlet && <span>{report.outlet}</span>}<span>{date.format(report.reported)}</span></p>
+            <button className="headline" onClick={() => open(report.id)}>{report.title}<ArrowUpRight size={14} /></button>
+            {report.summary && <p className="brief-summary">{report.summary}</p>}
+          </li>)}</ul>
+        </section> })}
       </article>
     </div>
   </>
