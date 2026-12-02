@@ -579,3 +579,11 @@ thead { background: #0b1117 !important; }
 .code-status.revoked, .code-status.expired { color: #5c6b77; }
 button.top-icon { cursor: pointer; }
 @media (max-width: 860px) { .access-grid { grid-template-columns: 1fr; } }
+.totp-setup ol { margin: 10px 0 8px; padding-left: 20px; color: #b4c1cc; line-height: 1.7; }
+.totp-setup img { display: block; margin: 6px 0 12px 20px; border: 6px solid #fff; }
+.totp-setup details { margin: 0 0 6px 20px; font-size: 12px; color: #7d8d9a; }
+.totp-setup code { display: block; margin: 8px 0 4px; font: 600 14px var(--mono); letter-spacing: .08em; color: #e6edf3; word-break: break-all; }
+.link-button { background: none !important; border: 0 !important; color: #7d8d9a !important; padding: 0 !important; cursor: pointer; font-size: 12px; text-decoration: underline; }
+.access-msg { margin: 10px 0 0; font: 12px var(--mono); color: #ff7375; }
+.access-msg.ok { color: #2ee08a; }
+.access-grid h2 .code-status { margin-left: auto; }

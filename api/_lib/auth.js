@@ -47,6 +47,8 @@ export async function ensureTables() {
   await sql`CREATE TABLE IF NOT EXISTS access_codes (
     code_hash text PRIMARY KEY, label text, created_at timestamptz NOT NULL DEFAULT now(),
     expires_at timestamptz NOT NULL, used_at timestamptz, revoked boolean NOT NULL DEFAULT false)`
+  await sql`CREATE TABLE IF NOT EXISTS auth_settings (key text PRIMARY KEY, value text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`
+  await sql`CREATE TABLE IF NOT EXISTS totp_used (step bigint PRIMARY KEY, used_at timestamptz NOT NULL DEFAULT now())`
   await sql`CREATE TABLE IF NOT EXISTS auth_attempts (ip text NOT NULL, at timestamptz NOT NULL DEFAULT now())`
 }
 

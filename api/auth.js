@@ -1,4 +1,8 @@
-import { CODE_TTL_MS, GUEST_IDLE_MS, OWNER_IDLE_MS, clearCookie, ensureTables, hashCode, makeCookie, newCode, newSessionId, readCookie, safeEqual, sql, validSession } from './_lib/auth.js'
+import { GUEST_IDLE_MS, OWNER_IDLE_MS, clearCookie, ensureTables, makeCookie, newSessionId, readCookie, safeEqual, sql, validSession } from './_lib/auth.js'
+import { newSecret, otpauthUrl, verifyTotp } from './_lib/totp.js'
+
+const getSetting = async key => (await sql`SELECT value FROM auth_settings WHERE key = ${key}`)[0]?.value || null
+const setSetting = (key, value) => sql`INSERT INTO auth_settings (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`
 
 const send = (res, status, body, cookie) => {
   res.statusCode = status
@@ -35,31 +39,33 @@ export default async function handler(req, res) {
         makeCookie(session.sid, session.role))
     }
 
-    if (req.method !== 'POST' && action !== 'codes') return send(res, 405, { error: 'POST required' })
+    if (req.method !== 'POST' && action !== 'sessions') return send(res, 405, { error: 'POST required' })
 
     if (action === 'code' || action === 'owner') {
       if (await tooManyAttempts(ip)) return send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' })
       const input = await body(req)
-      let role = null, codeHash = null, label = null
+      let role = null, label = null
       if (action === 'owner') {
         const pw = process.env.OWNER_PASSWORD
         if (pw && typeof input.password === 'string' && safeEqual(input.password, pw)) role = 'owner'
       } else if (/^\d{6}$/.test(String(input.code || ''))) {
-        codeHash = hashCode(input.code)
-        // One-time use: claim the code atomically.
-        const rows = await sql`UPDATE access_codes SET used_at = now()
-          WHERE code_hash = ${codeHash} AND used_at IS NULL AND NOT revoked AND expires_at > now()
-          RETURNING label`
-        if (rows.length) { role = 'guest'; label = rows[0].label }
+        // The code comes from the owner's authenticator app (TOTP). Each code works once.
+        const secret = await getSetting('totp_secret')
+        const step = secret ? verifyTotp(secret, String(input.code)) : null
+        if (step !== null) {
+          const claimed = await sql`INSERT INTO totp_used (step) VALUES (${step}) ON CONFLICT (step) DO NOTHING RETURNING step`
+          await sql`DELETE FROM totp_used WHERE used_at < now() - interval '1 hour'`
+          if (claimed.length) { role = 'guest'; label = 'Authenticator code' }
+        }
       }
       if (!role) {
         await sql`INSERT INTO auth_attempts (ip) VALUES (${ip})`
         await sql`DELETE FROM auth_attempts WHERE at < now() - interval '1 day'`
-        return send(res, 401, { error: action === 'owner' ? 'Incorrect password.' : 'Invalid or expired code.' })
+        return send(res, 401, { error: action === 'owner' ? 'Incorrect password.' : 'Invalid, expired or already-used code.' })
       }
       const sid = newSessionId()
       await sql`INSERT INTO auth_sessions (id, role, code_hash, label, ip, user_agent)
-                VALUES (${sid}, ${role}, ${codeHash}, ${label}, ${ip}, ${String(req.headers['user-agent'] || '').slice(0, 200)})`
+                VALUES (${sid}, ${role}, ${null}, ${label}, ${ip}, ${String(req.headers['user-agent'] || '').slice(0, 200)})`
       return send(res, 200, { ok: true, role }, makeCookie(sid, role))
     }
 
@@ -71,34 +77,33 @@ export default async function handler(req, res) {
     // ---- Owner-only actions ----
     if (session?.role !== 'owner') return send(res, 403, { error: 'Owner only' })
 
-    if (action === 'codes') {
-      if (req.method === 'POST') {
-        const { label } = await body(req)
-        let code, tries = 0
-        do {
-          code = newCode()
-          const rows = await sql`INSERT INTO access_codes (code_hash, label, expires_at)
-            VALUES (${hashCode(code)}, ${String(label || '').slice(0, 60) || null}, ${new Date(Date.now() + CODE_TTL_MS).toISOString()})
-            ON CONFLICT (code_hash) DO NOTHING RETURNING code_hash`
-          if (rows.length) break
-        } while (++tries < 5)
-        return send(res, 200, { code, expiresAt: new Date(Date.now() + CODE_TTL_MS) })
-      }
-      const codes = await sql`SELECT code_hash AS id, label, created_at, expires_at, used_at, revoked FROM access_codes
-                              WHERE created_at > now() - interval '7 days' ORDER BY created_at DESC LIMIT 50`
+    if (action === 'sessions') {
       const sessions = await sql`SELECT id, label, created_at, last_seen, ip FROM auth_sessions
                                  WHERE role = 'guest' AND NOT revoked AND last_seen > now() - ${GUEST_IDLE_MS / 1000} * interval '1 second'
                                  ORDER BY last_seen DESC`
-      return send(res, 200, { codes, sessions: sessions.map(s => ({ ...s, id: s.id.slice(0, 8) })), guestIdleMinutes: GUEST_IDLE_MS / 60000 })
+      return send(res, 200, { sessions: sessions.map(x => ({ ...x, id: x.id.slice(0, 8) })), guestIdleMinutes: GUEST_IDLE_MS / 60000,
+        authenticator: Boolean(await getSetting('totp_secret')) })
+    }
+
+    if (action === 'totp-setup') {
+      // Creates a pending secret; it only replaces the active one after a correct code confirms the scan.
+      const secret = newSecret()
+      await setSetting('totp_pending', secret)
+      return send(res, 200, { secret, otpauth: otpauthUrl(secret) })
+    }
+
+    if (action === 'totp-confirm') {
+      const { code } = await body(req)
+      const pending = await getSetting('totp_pending')
+      if (!pending || verifyTotp(pending, String(code || '')) === null) return send(res, 400, { error: 'That code does not match. Check the app and try again.' })
+      await setSetting('totp_secret', pending)
+      await sql`DELETE FROM auth_settings WHERE key = 'totp_pending'`
+      return send(res, 200, { ok: true })
     }
 
     if (action === 'revoke') {
-      const { codeId, sessionPrefix, all } = await body(req)
+      const { sessionPrefix, all } = await body(req)
       if (all) await sql`UPDATE auth_sessions SET revoked = true WHERE role = 'guest' AND NOT revoked`
-      if (codeId) {
-        await sql`UPDATE access_codes SET revoked = true WHERE code_hash = ${codeId}`
-        await sql`UPDATE auth_sessions SET revoked = true WHERE code_hash = ${codeId}`
-      }
       if (sessionPrefix) await sql`UPDATE auth_sessions SET revoked = true WHERE role = 'guest' AND id LIKE ${String(sessionPrefix).replace(/[%_]/g, '') + '%'}`
       return send(res, 200, { ok: true })
     }

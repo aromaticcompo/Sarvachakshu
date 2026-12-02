@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Bookmark, Check, ChevronRight, Copy, Database, FileText, KeyRound, Printer, Sparkles, Trash2, UserX } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Check, ChevronRight, Database, FileText, KeyRound, Printer, Sparkles, Trash2, UserX } from 'lucide-react'
 import { ReportRow, useStored } from './App'
 import { byWindow, cities, clock, dataSource, date, hour, impact as impactLabel, instruments, matches, regions, reports, rupees, sources, topics } from './data'
 
@@ -213,35 +213,55 @@ export function Modules() {
 }
 
 export function Access() {
-  const [data, setData] = useState({ codes: [], sessions: [], guestIdleMinutes: 15 })
-  const [label, setLabel] = useState('')
-  const [fresh, setFresh] = useState(null)
-  const [copied, setCopied] = useState(false)
-  const load = () => fetch('/api/auth?action=codes', { cache: 'no-store' }).then(r => r.json()).then(setData).catch(() => {})
+  const [data, setData] = useState({ sessions: [], guestIdleMinutes: 15, authenticator: false })
+  const [setup, setSetup] = useState(null)
+  const [qr, setQr] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [msg, setMsg] = useState('')
+  const load = () => fetch('/api/auth?action=sessions', { cache: 'no-store' }).then(r => r.json()).then(setData).catch(() => {})
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t) }, [])
-  const post = (action, payload) => fetch('/api/auth?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(r => r.json())
-  const generate = async event => {
+  const post = (action, payload = {}) => fetch('/api/auth?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(async r => ({ ok: r.ok, ...(await r.json()) }))
+  const start = async () => {
+    setMsg(''); setConfirm('')
+    const result = await post('totp-setup')
+    setSetup(result)
+    const QR = await import('qrcode')
+    setQr(await QR.toDataURL(result.otpauth, { margin: 1, width: 220, color: { dark: '#0b1117', light: '#ffffff' } }))
+  }
+  const finish = async event => {
     event.preventDefault()
-    const result = await post('codes', { label })
-    setFresh(result); setCopied(false); setLabel(''); load()
+    const result = await post('totp-confirm', { code: confirm })
+    if (!result.ok) return setMsg(result.error)
+    setSetup(null); setQr(''); setMsg('Authenticator linked. The gate now accepts codes from your app.'); load()
   }
   const revoke = async payload => { await post('revoke', payload); load() }
-  const status = c => c.revoked ? 'REVOKED' : c.used_at ? 'USED' : new Date(c.expires_at) < new Date() ? 'EXPIRED' : 'ACTIVE'
   return <>
-    <PageHeading title="Access control" description={'Share a one-time 6-digit code to let someone in. Guest sessions end after ' + data.guestIdleMinutes + ' minutes of inactivity; unused codes expire after 24 hours.'} />
+    <PageHeading title="Access control" description={'Guests get in with the current 6-digit code from your Google Authenticator app. Each code works once; guest sessions end after ' + data.guestIdleMinutes + ' minutes of inactivity.'} />
     <div className="access-grid">
       <section className="panel content-panel">
-        <h2><KeyRound size={16} /> Generate access code</h2>
-        <form className="access-form" onSubmit={generate}>
-          <input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} placeholder="Who is it for? (optional)" aria-label="Label for this code" />
-          <button className="primary-button" type="submit">Generate code</button>
-        </form>
-        {fresh?.code && <div className="fresh-code">
-          <small>ONE-TIME CODE · VALID UNTIL {date.format(new Date(fresh.expiresAt))} IST</small>
-          <strong>{fresh.code.slice(0, 3)} {fresh.code.slice(3)}</strong>
-          <button onClick={() => { navigator.clipboard?.writeText(fresh.code); setCopied(true) }}><Copy size={14} /> {copied ? 'Copied' : 'Copy'}</button>
-          <p>This code is shown only once. It stops working after first use.</p>
-        </div>}
+        <h2><KeyRound size={16} /> Google Authenticator <span className={'code-status ' + (data.authenticator ? 'active' : 'expired')}>{data.authenticator ? 'LINKED' : 'NOT SET UP'}</span></h2>
+        {!setup && <>
+          <p className="muted">{data.authenticator
+            ? 'To let someone in, open Google Authenticator, read the Sarvachakshu code and give it to them. It refreshes every 30 seconds.'
+            : 'Link your authenticator app once. Until then, nobody but you can get past the gate.'}</p>
+          <button className="primary-button" onClick={start}>{data.authenticator ? 'Re-link to a new phone' : 'Set up authenticator'}</button>
+        </>}
+        {setup && <form className="totp-setup" onSubmit={finish}>
+          <ol>
+            <li>Open <strong>Google Authenticator</strong>, tap <strong>+</strong>, then <strong>Scan a QR code</strong>.</li>
+            <li>Scan this code:</li>
+          </ol>
+          {qr && <img src={qr} alt="QR code to add Sarvachakshu to Google Authenticator" width="220" height="220" />}
+          <details><summary>Can’t scan? Enter the key manually</summary><code>{setup.secret.match(/.{1,4}/g).join(' ')}</code><small>Account: Sarvachakshu · Time-based</small></details>
+          <ol start="3"><li>Type the 6-digit code the app now shows:</li></ol>
+          <div className="access-form">
+            <input value={confirm} onChange={e => setConfirm(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" placeholder="123456" aria-label="Code from the app" />
+            <button className="primary-button" type="submit" disabled={confirm.length !== 6}>Confirm</button>
+          </div>
+          <button type="button" className="link-button" onClick={() => { setSetup(null); setQr('') }}>Cancel</button>
+          {data.authenticator && <p className="muted">Your current phone keeps working until you confirm the new one.</p>}
+        </form>}
+        {msg && <p className={'access-msg' + (msg.startsWith('Authenticator') ? ' ok' : '')}>{msg}</p>}
       </section>
       <section className="panel content-panel">
         <h2><UserX size={16} /> Active guest sessions <span className="count">{data.sessions.length}</span></h2>
@@ -251,15 +271,6 @@ export function Access() {
           <button onClick={() => revoke({ sessionPrefix: s.id })}>End session</button>
         </li>)}</ul>
         {data.sessions.length > 1 && <button className="danger" onClick={() => revoke({ all: true })}>End all guest sessions</button>}
-      </section>
-      <section className="panel content-panel access-wide">
-        <h2>Recent codes <span className="count">{data.codes.length}</span></h2>
-        {!data.codes.length && <p className="muted">No codes generated in the last 7 days.</p>}
-        <ul className="access-list">{data.codes.map(c => { const st = status(c); return <li key={c.id}>
-          <div><strong>{c.label || 'Unlabelled code'}</strong><small>Created {date.format(new Date(c.created_at))}{c.used_at ? ' · used ' + date.format(new Date(c.used_at)) : ' · expires ' + date.format(new Date(c.expires_at))}</small></div>
-          <span className={'code-status ' + st.toLowerCase()}>{st}</span>
-          {(st === 'ACTIVE' || st === 'USED') && <button onClick={() => revoke({ codeId: c.id })}>{st === 'USED' ? 'Revoke & sign out' : 'Revoke'}</button>}
-        </li> })}</ul>
       </section>
     </div>
   </>

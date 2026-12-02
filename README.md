@@ -38,8 +38,8 @@ If the API is unreachable (e.g. the GitHub Pages copy), the site falls back to t
 X/Twitter and Instagram are not included: they do not offer free access to other accounts' posts.
 
 ## Restricted access
-Every page and API route is behind `middleware.js`. Visitors see `/gate.html` and must enter a **one-time 6-digit code**; the owner signs in with `OWNER_PASSWORD` (Vercel environment variable) and generates codes on the **Access** page (key icon in the header).
+Every page and API route is behind `middleware.js`. Visitors see `/gate.html` and must enter the **current 6-digit code from the owner's Google Authenticator** (TOTP, RFC 6238; each code accepted once). The owner signs in with `OWNER_PASSWORD` (Vercel environment variable) and links the authenticator by scanning a QR code on the **Access** page (key icon in the header).
 
-- Guest sessions end after **15 minutes of inactivity**; the owner's after 7 days. Unused codes expire after 24 hours.
-- Sessions live in Neon (`auth_sessions`, `access_codes`); the owner can end sessions or revoke codes at any time.
+- Guest sessions end after **15 minutes of inactivity**; the owner's after 7 days.
+- Sessions and the authenticator secret live in Neon (`auth_sessions`, `auth_settings`); the owner can end guest sessions at any time.
 - 8 failed attempts from one IP within 15 minutes are blocked.
