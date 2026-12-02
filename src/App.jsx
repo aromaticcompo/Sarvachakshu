@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   ArrowDownToLine, ArrowUpRight, Bell, Bookmark, ChartNoAxesCombined,
-  Clock3, CloudRain, Landmark,
+  Clock3, CloudRain, Landmark, ShieldAlert, TriangleAlert,
   MapPin, Radio, Eye, Search, SlidersHorizontal, TrainFront, X,
 } from 'lucide-react'
 import Home from './Home'
 import { Analyst, Briefings, Markets, Modules, Sources, Watchlist } from './Pages'
-import { byWindow, clock, date, impact, matches, regions, reports, topics } from './data'
+import { byWindow, clock, dataSource, date, impact, matches, regions, reports, topics } from './data'
 
 const IndiaMap = lazy(() => import('./IndiaMap'))
 const routes = [
@@ -14,7 +14,7 @@ const routes = [
   ['Markets', 'markets'], ['Sources', 'sources'], ['Analyst', 'analyst'],
   ['Watchlist', 'watchlist'], ['Modules', 'modules'],
 ]
-const icons = [TrainFront, CloudRain, ChartNoAxesCombined, Landmark, Bell]
+const icons = [ShieldAlert, TriangleAlert, TrainFront, CloudRain, ChartNoAxesCombined, Landmark, Bell]
 const windows = [[6, '6h'], [24, '24h'], [72, '72h'], [168, '7d'], [336, '14d'], [720, '30d']]
 const routeState = (hash = location.hash) => {
   const [page, query] = hash.slice(1).split('?')
@@ -66,7 +66,7 @@ function Filters({ filters, set, clear }) {
     </select></label>
     <fieldset><legend>Category</legend>
       {topics.map((topic, index) => {
-        const Icon = icons[index]
+        const Icon = icons[index] || Bell
         return <label className="check" key={topic}>
           <input type="checkbox" checked={filters.topics.includes(topic)} onChange={event => set('topics', event.target.checked
             ? [...filters.topics, topic] : filters.topics.filter(item => item !== topic))} /><Icon size={15} />{topic}
@@ -122,7 +122,7 @@ function exportCSV(records, hours) {
 }
 
 export function ReportRow({ report, open, toggle, saved }) {
-  const Icon = icons[topics.indexOf(report.topic)]
+  const Icon = icons[topics.indexOf(report.topic)] || Bell
   return <article className="report-row">
     <span className={'topic-icon topic-' + topics.indexOf(report.topic)} aria-hidden="true"><Icon size={18} /></span>
     <div className="report-copy">
@@ -244,7 +244,7 @@ export default function App() {
         {page === 'explore' && <>
           <div className="hero">
             <div><h1>Geospatial view</h1><p>Filter incident reporting by region, category, impact and time window.</p></div>
-            <div className="snapshot"><Clock3 size={16} /><div><small>DEMO SNAPSHOT</small><strong>{date.format(clock)} IST</strong></div></div>
+            <div className="snapshot"><Clock3 size={16} /><div><small>{dataSource === 'live' ? 'LIVE · LAST LOADED' : 'DEMO SNAPSHOT'}</small><strong>{date.format(clock)} IST</strong></div></div>
           </div>
           <div className="mobile-toolbar">
             <div role="tablist" aria-label="Explore view" onKeyDown={changeMobileView}>
