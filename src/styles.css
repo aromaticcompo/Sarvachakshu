@@ -523,3 +523,15 @@ thead { background: #0b1117 !important; }
 .ops-panel td.nowrap svg { display: inline; vertical-align: -1px; margin-right: 3px; }
 .posture .feed { margin-top: 4px; font-size: 10px; letter-spacing: .12em; color: #7d8d9a; }
 .posture .feed.neon { color: #2ee08a; }
+.posture .feed.live { color: #2ee08a; }
+.feed-tabs { display: flex; gap: 6px; padding: 10px 14px 0; flex-wrap: wrap; }
+.feed-tabs button { font: 600 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border: 1px solid #24323e; border-radius: 2px; cursor: pointer; }
+.feed-tabs button.on { border-color: #3fb8ff !important; color: #e6f6ff !important; background: #0f3550 !important; }
+.feed-list { list-style: none; margin: 0; padding: 6px 0; max-height: 520px; overflow-y: auto; }
+.feed-list li { display: grid; grid-template-columns: 96px 1fr auto; gap: 12px; align-items: center; padding: 9px 14px; border-bottom: 1px solid #151e26; }
+.feed-list li:hover { background: #121c25; }
+.feed-list a { color: #dbe5ec; text-decoration: none; font-size: 13px; line-height: 1.35; }
+.feed-list a:hover { color: #3fb8ff; }
+.feed-list small { display: flex; align-items: center; gap: 5px; margin-top: 3px; font: 10.5px var(--mono); color: #5c6b77; }
+.feed-list img { width: 88px; height: 50px; object-fit: cover; border: 1px solid #1c2731; }
+@media (max-width: 860px) { .feed-list li { grid-template-columns: 1fr; } .feed-list img { display: none; } }

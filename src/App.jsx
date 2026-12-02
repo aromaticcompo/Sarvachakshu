@@ -287,7 +287,7 @@ export default function App() {
     </footer>
     {mobileFilters && <Modal label="Report filters" onClose={() => setMobileFilters(false)}><Filters {...{ filters, set, clear }} /><button className="primary-button" onClick={() => setMobileFilters(false)}>Done</button></Modal>}
     {detail && <Modal label="Event details" onClose={() => update('event', '')}>
-      <div className="eyebrow">SAMPLE REPORT · {detail.id}</div>
+      <div className="eyebrow">{detail.link ? 'LIVE REPORT' : 'SAMPLE REPORT'} · {detail.id}</div>
       <h2 className="detail-title">{detail.title}</h2>
       <p className="detail-place"><MapPin size={16} /> {detail.city === detail.region ? detail.city : detail.city + ', ' + detail.region} · India</p>
       <p>{detail.summary}</p>
@@ -296,10 +296,11 @@ export default function App() {
         <div><dt>Occurred</dt><dd>{detail.occurred ? date.format(detail.occurred) + ' IST' : 'Time not stated'}</dd></div>
         <div><dt>Impact</dt><dd>{impact[detail.severity]}</dd></div>
         <div><dt>Verification</dt><dd>{detail.verification}</dd></div>
-        <div><dt>Location precision</dt><dd>City level</dd></div>
-        <div><dt>Source</dt><dd>Sarvachakshu sample library</dd></div>
+        <div><dt>Location precision</dt><dd>{detail.link ? 'Auto-tagged from text' : 'City level'}</dd></div>
+        <div><dt>Source</dt><dd>{detail.outlet || 'Sarvachakshu sample library'}</dd></div>
       </dl>
-      <a className="plain" href="#sources">Dataset and methodology <ArrowUpRight size={14} /></a>
+      {detail.link ? <a className="plain" href={detail.link} target="_blank" rel="noopener noreferrer">Open original source <ArrowUpRight size={14} /></a>
+        : <a className="plain" href="#sources">Dataset and methodology <ArrowUpRight size={14} /></a>}
     </Modal>}
   </div>
 }

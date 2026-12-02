@@ -1,10 +1,10 @@
-export const clock = new Date('2026-12-01T12:00:00+05:30')
+export let clock = new Date('2026-12-01T12:00:00+05:30')
 export const hour = 3_600_000
 export const date = new Intl.DateTimeFormat('en-IN', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata', hour12: false,
 })
 export const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
-export const topics = ['Infrastructure', 'Weather', 'Economy', 'Governance', 'Public services']
+export const topics = ['Security', 'Disaster', 'Infrastructure', 'Weather', 'Economy', 'Governance', 'Public services']
 export const impact = ['Routine', 'Elevated', 'High']
 
 export const cities = {
@@ -26,6 +26,29 @@ export const cities = {
   Pune: [73.86, 18.52, 'Maharashtra'],
   Chandigarh: [76.78, 30.73, 'Chandigarh'],
   Aizawl: [92.72, 23.73, 'Mizoram'],
+  Visakhapatnam: [83.22, 17.69, 'Andhra Pradesh'],
+  Thiruvananthapuram: [76.94, 8.52, 'Kerala'],
+  Surat: [72.83, 21.17, 'Gujarat'],
+  Nagpur: [79.09, 21.15, 'Maharashtra'],
+  Indore: [75.86, 22.72, 'Madhya Pradesh'],
+  Ranchi: [85.31, 23.34, 'Jharkhand'],
+  Raipur: [81.63, 21.25, 'Chhattisgarh'],
+  Dehradun: [78.03, 30.32, 'Uttarakhand'],
+  Shimla: [77.17, 31.10, 'Himachal Pradesh'],
+  Imphal: [93.94, 24.82, 'Manipur'],
+  Shillong: [91.89, 25.58, 'Meghalaya'],
+  Agartala: [91.28, 23.83, 'Tripura'],
+  Kohima: [94.11, 25.67, 'Nagaland'],
+  Itanagar: [93.62, 27.08, 'Arunachal Pradesh'],
+  Gangtok: [88.61, 27.33, 'Sikkim'],
+  Panaji: [73.83, 15.49, 'Goa'],
+  Jammu: [74.86, 32.73, 'Jammu and Kashmir'],
+  Leh: [77.58, 34.15, 'Ladakh'],
+  Amritsar: [74.87, 31.63, 'Punjab'],
+  Varanasi: [82.97, 25.32, 'Uttar Pradesh'],
+  Coimbatore: [76.96, 11.02, 'Tamil Nadu'],
+  Mangaluru: [74.86, 12.91, 'Karnataka'],
+  'Port Blair': [92.73, 11.62, 'Andaman and Nicobar Islands'],
 }
 
 export const regions = Object.keys(cities).map(city => cities[city][2])
@@ -57,7 +80,7 @@ export let reports = [
   ['Bengaluru', 2, 247, 0, 'Bengaluru hosts a regional supplier showcase', 'The sample report describes an event for small suppliers and local businesses.'],
 ].map(([city, topic, age, severity, title, summary], index) => ({
   id: 'IN-' + String(index + 1).padStart(3, '0'),
-  city, topic: topics[topic], severity, title, summary,
+  city, topic: topics[topic + 2], severity, title, summary,
   region: cities[city][2],
   reported: new Date(+clock - age * hour),
   occurred: index % 7 === 4 ? null : new Date(+clock - (age + 1.5 + index % 3) * hour),
@@ -94,6 +117,8 @@ export const sources = [
 ]
 
 export let dataSource = 'bundled'
+export let feed = []
+export let feedMeta = { lastRun: null, sources: {} }
 
 // Replace the bundled sample data with rows from Neon when the API is available.
 export async function loadData() {
@@ -115,5 +140,24 @@ export async function loadData() {
     dataSource = 'neon'
   } catch {
     dataSource = 'bundled'
+  }
+  try {
+    const f = await fetch('./api/feed').then(res => res.ok ? res.json() : Promise.reject(res.status))
+    feed = (f.items || []).map(row => ({
+      id: 'FD-' + row.id.slice(0, 6).toUpperCase(), kind: row.kind, outlet: row.outlet, source: row.source,
+      title: row.title, summary: row.summary || '', link: row.link, thumbnail: row.thumbnail,
+      city: row.city, region: row.region, topic: row.topic, severity: row.severity,
+      reported: new Date(row.published_at), occurred: null,
+      verification: 'Open source · ' + (row.kind === 'youtube' ? 'YouTube' : row.kind === 'gnews' ? 'Google News' : 'RSS'),
+    }))
+    feedMeta = { lastRun: f.lastRun ? new Date(f.lastRun) : null, sources: f.sources || {} }
+    if (feed.length) {
+      clock = new Date()
+      // Located live items join the reports so the map, filters and priority queue include them.
+      reports = [...feed.filter(item => item.city), ...reports]
+      dataSource = 'live'
+    }
+  } catch {
+    /* Live feed unavailable; keep database or bundled reports. */
   }
 }

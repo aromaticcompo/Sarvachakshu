@@ -31,3 +31,8 @@ Schema: `db/schema.sql`. On every Vercel build, `scripts/migrate.mjs` creates th
 Setup: import this repo in Vercel, add `DATABASE_URL` (your Neon connection string, see `.env.example`) under Environment Variables, and deploy.
 
 If the API is unreachable (e.g. the GitHub Pages copy), the site falls back to the bundled sample data and keeps preferences in the browser.
+
+## Live open-source feed
+`/api/feed` pulls public feeds listed in `api/_lib/sources.js` (Indian news outlet RSS, Google News India searches, YouTube channel feeds), deduplicates them, auto-tags city/state, category and impact by keyword (`api/_lib/tag.js`) and stores them in Neon (`feed_items`, kept 14 days). It refreshes when the last fetch is older than 15 minutes, plus a daily Vercel Cron call to `/api/ingest`. Located items appear on the map and in the priority queue; all items appear in the Overview's live feed. Keyword tags are automatic and can be wrong.
+
+X/Twitter and Instagram are not included: they do not offer free access to other accounts' posts.

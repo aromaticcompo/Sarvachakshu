@@ -1,10 +1,18 @@
-import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, Crosshair, MapPin, Radar, ShieldAlert } from 'lucide-react'
-import { byWindow, clock, dataSource, date, impact, reports, topics } from './data'
+import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, Crosshair, MapPin, Newspaper, PlayCircle, Radar, Rss, ShieldAlert } from 'lucide-react'
+import { useState } from 'react'
+import { byWindow, clock, dataSource, date, feed, feedMeta, impact, reports, topics } from './data'
+
+const feedLabel = { live: 'LIVE OSINT · NEON POSTGRES', neon: 'NEON POSTGRES', bundled: 'BUNDLED SAMPLE' }
+const kindIcon = { news: Rss, gnews: Newspaper, youtube: PlayCircle }
 
 const levelName = ['LOW', 'ELEVATED', 'HIGH']
 const isCorroborated = r => r.verification.startsWith('Corroborated')
 
 export default function Home() {
+  const [kind, setKind] = useState('all')
+  const stream = feed.filter(item => kind === 'all' || item.kind === kind).slice(0, 25)
+  const okSources = Object.values(feedMeta.sources).filter(v => typeof v === 'number').length
+  const totalSources = Object.keys(feedMeta.sources).length
   const live = reports.filter(r => byWindow(r, 72))
   const high = live.filter(r => r.severity === 2).length
   const elevated = live.filter(r => r.severity === 1).length
@@ -32,13 +40,13 @@ export default function Home() {
       <div>
         <p className="ops-tag"><span className="pulse" /> OPERATIONAL PICTURE · INDIA</p>
         <h1 id="ops-title">Situation overview</h1>
-        <p className="ops-sub">Aggregated open-source reporting across infrastructure, weather, economy, governance and public services. Dataset is synthetic, for demonstration only.</p>
+        <p className="ops-sub">Aggregated open-source reporting across infrastructure, weather, economy, governance and public services. {dataSource === 'live' ? 'Live items are pulled from public news, Google News and YouTube feeds and auto-tagged by keyword; tags can be wrong. Sample reports are synthetic.' : 'Dataset is synthetic, for demonstration only.'}</p>
       </div>
       <div className={'posture level-' + posture}>
         <small>OVERALL POSTURE</small>
         <strong>{levelName[posture]}</strong>
         <span>As of {date.format(clock)} IST</span>
-        <span className={'feed ' + dataSource}>FEED: {dataSource === 'neon' ? 'NEON POSTGRES · LIVE' : 'BUNDLED SAMPLE'}</span>
+        <span className={'feed ' + dataSource}>FEED: {feedLabel[dataSource]}</span>
       </div>
     </section>
 
@@ -64,6 +72,21 @@ export default function Home() {
           </tr>)}</tbody>
         </table></div>
       </section>
+
+      {feed.length > 0 && <section className="ops-panel ops-priority" aria-labelledby="lf">
+        <header><h2 id="lf"><span className="pulse" /> Live open-source feed</h2>
+          <span>{okSources}/{totalSources} SOURCES OK · UPDATED {feedMeta.lastRun ? date.format(feedMeta.lastRun) : '—'}</span></header>
+        <div className="feed-tabs" role="tablist">{[['all', 'All'], ['news', 'News outlets'], ['gnews', 'Google News'], ['youtube', 'YouTube']].map(([k, label]) =>
+          <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{label}</button>)}</div>
+        <ul className="feed-list">{stream.map(item => { const Icon = kindIcon[item.kind] || Rss; return <li key={item.id}>
+          <span className={'impact-label level-' + item.severity}><i />{impact[item.severity]}</span>
+          <div>
+            <a href={item.link} target="_blank" rel="noopener noreferrer">{item.title}</a>
+            <small><Icon size={12} /> {item.outlet} · {date.format(item.reported)}{item.city ? ' · ' + item.city : ''} · {item.topic}</small>
+          </div>
+          {item.thumbnail && <img src={item.thumbnail} alt="" loading="lazy" />}
+        </li> })}</ul>
+      </section>}
 
       <section className="ops-panel" aria-labelledby="cat">
         <header><h2 id="cat"><Radar size={15} /> Activity by category</h2><span>72H</span></header>
