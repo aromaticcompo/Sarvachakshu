@@ -20,7 +20,9 @@ const topicRules = [
 const high = /\b(kill(?:s|ed)?|dead|deaths?|blast|explosion|terror|earthquake|cyclone|landslide|cloudburst|stampede|derail|curfew|shutdown|evacuat|red alert|massive|fatal|collapse|ransomware)\b/i
 const elevated = /\b(injur|alert|orange alert|warning|protest|strike|bandh|clash|outage|disrupt|flood|heavy rain|fire|arrest|breach|tension|suspend)/i
 
-export function tag(text) {
+export function tag(raw) {
+  // Neutralise figurative uses that would trip disaster/security keywords.
+  const text = raw.replace(/landslide (victory|win|mandate|majority)/gi, 'big $1').replace(/\b(price|poll|ipl|box office|cricket) (war|attack|clash)/gi, '$1 contest')
   let city = null
   for (const [name, target] of places) {
     if (new RegExp('\\b' + name.replace(/ /g, '\\s+') + '\\b', 'i').test(text)) { city = target; break }

@@ -78,6 +78,11 @@ export async function ingest() {
       ON CONFLICT (id) DO NOTHING`
   }
   await sql`DELETE FROM feed_items WHERE published_at < now() - interval '14 days'`
+  // Re-tag stored items so tagging fixes apply to older stories too.
+  const stored = await sql`SELECT id, title, summary FROM feed_items`
+  const retag = stored.map(r => ({ id: r.id, ...tag(r.title + ' ' + (r.summary || '')) }))
+  if (retag.length) await sql`UPDATE feed_items f SET city = t.city, region = t.region, topic = t.topic, severity = t.severity
+    FROM json_populate_recordset(null::feed_items, ${JSON.stringify(retag)}::json) t WHERE f.id = t.id`
   for (const outlet of blockedOutlets) {
     const like = '%' + outlet + '%'
     await sql`DELETE FROM feed_items WHERE outlet ILIKE ${like} OR title ILIKE ${like}`
