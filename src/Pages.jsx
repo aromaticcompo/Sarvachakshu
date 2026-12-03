@@ -117,7 +117,8 @@ export function Briefings({ open }) {
   const evidence = reports.filter(report => byWindow(report, 24, day))
   const cutoff = new Date(+clock - day * hour)
   const start = new Date(+cutoff - 24 * hour)
-  const coverage = [...new Set(evidence.map(report => report.topic))]
+  // Group by impact, highest first (High > Elevated > Routine), across all sectors.
+  const levels = [2, 1, 0].map(level => ({ level, items: evidence.filter(report => report.severity === level).sort((a, b) => b.reported - a.reported) })).filter(group => group.items.length)
   return <>
     <PageHeading title="Briefings" description="Read daily summaries and follow each item back to the sample archive.">
       <button onClick={() => window.print()}><Printer size={16} /> Print briefing</button>
@@ -130,14 +131,14 @@ export function Briefings({ open }) {
         <div className="eyebrow">{dataSource === 'live' ? 'OPEN-SOURCE BRIEFING' : 'SYNTHETIC BRIEFING'}</div><h2>India daily briefing</h2>
         <p className="muted">{date.format(start)} to {date.format(cutoff)} IST</p>
         <p className="brief-lede">{evidence.length} reports across {new Set(evidence.map(report => report.region)).size} states and territories in this period.</p>
-        {coverage.map(topic => { const items = evidence.filter(report => report.topic === topic).sort((a, b) => b.severity - a.severity || b.reported - a.reported)
-          return <section key={topic} className="brief-topic"><h3>{topic}<span>{items.length}</span></h3>
+        {levels.map(({ level, items }) =>
+          <section key={level} className={'brief-topic level-' + level}><h3>{impactLabel[level]}<span>{items.length}</span></h3>
           <ul className="brief-items">{items.map(report => <li key={report.id} className={'brief-item level-' + report.severity}>
-            <p className="brief-meta"><span className={'impact-label level-' + report.severity}><i />{impactLabel[report.severity]}</span><span>{report.city}</span>{report.outlet && <span>{report.outlet}</span>}<span>{date.format(report.reported)}</span></p>
+            <p className="brief-meta"><span className={'impact-label level-' + report.severity}><i />{report.topic}</span><span>{report.city}</span>{report.outlet && <span>{report.outlet}</span>}<span>{date.format(report.reported)}</span></p>
             <button className="headline" onClick={() => open(report.id)}>{report.title}<ArrowUpRight size={14} /></button>
             {report.summary && <p className="brief-summary">{report.summary}</p>}
           </li>)}</ul>
-        </section> })}
+        </section>)}
       </article>
     </div>
   </>
