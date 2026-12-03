@@ -94,7 +94,10 @@
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || 'Verification failed')
       msg.className = 'msg ok'; msg.textContent = 'Verified. Loading…'
-      location.replace('/' + location.hash)
+      // The gate is served in place of the requested page, so the address is often already '/#page'.
+      // Replacing it with the same address only jumps to the hash without reloading, so reload instead.
+      if (location.pathname === '/') location.reload()
+      else location.replace('/' + location.hash)
     } catch (err) {
       msg.textContent = err.message
       if (action === 'code') { boxes.forEach(b => (b.value = '')); boxes[0].focus() }
