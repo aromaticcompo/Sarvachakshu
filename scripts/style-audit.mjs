@@ -1,9 +1,9 @@
 // Fails if a stylesheet breaks the Azure Sky rules: colours outside the token
 // blocks, !important, glass/gradients, left stripes, shouting labels, stray shadows.
-// Usage: node scripts/style-audit.mjs [file ...]   (default: src/styles.css)
+// Usage: node scripts/style-audit.mjs [file ...]   (default: the site, token and sign-in stylesheets)
 import { readFileSync } from 'node:fs'
 
-const files = process.argv.slice(2).length ? process.argv.slice(2) : ['src/styles.css']
+const files = process.argv.slice(2).length ? process.argv.slice(2) : ['src/tokens.css', 'src/styles.css', 'gate/gate.css']
 const rules = [
   [/!important/, '!important (only allowed inside @media print)', 'print-ok'],
   [/backdrop-filter/, 'backdrop-filter (no blur)'],

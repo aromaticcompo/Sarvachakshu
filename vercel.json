@@ -3,5 +3,6 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "functions": { "api/feed.js": { "maxDuration": 30 }, "api/ingest.js": { "maxDuration": 30 } },
-  "crons": [{ "path": "/api/ingest", "schedule": "0 6 * * *" }]
+  "crons": [{ "path": "/api/ingest", "schedule": "0 6 * * *" }],
+  "redirects": [{ "source": "/gate.html", "destination": "/gate/", "permanent": false }]
 }
