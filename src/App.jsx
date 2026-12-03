@@ -4,6 +4,8 @@ import {
   Clock3, CloudRain, Landmark, ShieldAlert, TriangleAlert,
   KeyRound, LogOut, MapPin, Radio, Eye, Search, SlidersHorizontal, TrainFront, X,
 } from 'lucide-react'
+import { Moon, Sun } from 'lucide-react'
+import { useTheme } from './theme'
 import Home from './Home'
 import { Access, Analyst, Briefings, Markets, Modules, Sources, Watchlist } from './Pages'
 import { logout, sessionRole, useIdleTimeout } from './session'
@@ -150,6 +152,7 @@ export default function App() {
   const [savedOnly, setSavedOnly] = useState(false)
   const [sort, setSort] = useState('reported')
   const [bookmarkIds, setBookmarkIds] = useStored('bookmarks')
+  const [theme, toggleTheme] = useTheme()
   const [globalSearch, setGlobalSearch] = useState(() => route.params.get('q') || '')
   const [mobileFilters, setMobileFilters] = useState(false)
   const [mobileView, setMobileView] = useState(() => route.params.has('q') || route.params.has('topic') ? 'feed' : 'map')
@@ -240,6 +243,9 @@ export default function App() {
           else location.hash = 'explore' + (value ? '?' + new URLSearchParams({ q: value }) : '')
         }}><Search size={16} /><input aria-label="Search India reports" type="search" placeholder="Search India reports…" value={globalSearch} onChange={event => setGlobalSearch(event.target.value)} /></form>
         <a className="top-icon icon-button" href="#watchlist" aria-label="Open watchlist"><Bookmark size={17} /></a>
+        <button className="top-icon icon-button" onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+          {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>
         {isOwner && <a className="top-icon icon-button" href="#access" aria-label="Manage access codes" title="Access codes"><KeyRound size={17} /></a>}
         {sessionRole() && <button className="top-icon icon-button" onClick={() => logout()} aria-label="Sign out" title="Sign out"><LogOut size={17} /></button>}
       </div>
