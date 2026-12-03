@@ -11,7 +11,7 @@ const list = nodes => Array.from(nodes || [])
 export function cascadeIn(nodes) {
   const targets = list(nodes)
   if (!targets.length || reducedMotion()) return
-  animate(targets, { translateY: [16, 0], opacity: [0, 1], delay: stagger(55), duration: 520, ease: 'outCubic' })
+  animate(targets, { translateY: [16, 0], opacity: [0, 1], delay: (_, index) => Math.min(index, 12) * 55, duration: 520, ease: 'outCubic' })
 }
 
 export function fanIn(nodes) {

@@ -48,6 +48,13 @@ describe('briefOptions', () => {
   })
 })
 
+describe('briefOptions without High reports', () => {
+  it('offers only the alert levels present that day', () => {
+    const quiet = r.filter(x => x.severity !== 2)
+    expect(briefOptions(quiet, 'alert', topics).map(o => o.value)).toEqual(['all', '1', '0'])
+  })
+})
+
 describe('parseBriefView', () => {
   it('falls back on a malformed hash', () => {
     expect(parseBriefView(new URLSearchParams('by=foo&pick=<script>'))).toEqual({ by: 'alert', pick: 'all' })

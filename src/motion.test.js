@@ -22,6 +22,14 @@ describe('motion', () => {
     expect(animate.mock.calls[0][1].duration).toBe(520)
   })
 
+  it('caps the cascade delay so long lists do not stay hidden', () => {
+    stubMotion(false)
+    cascadeIn(Array.from({ length: 40 }, () => document.createElement('div')))
+    const { delay } = animate.mock.calls[0][1]
+    expect(delay(null, 3)).toBe(165)
+    expect(delay(null, 39)).toBe(660)
+  })
+
   it('places the switch fill directly when asked for an instant move', () => {
     stubMotion(false)
     const fill = document.createElement('span')

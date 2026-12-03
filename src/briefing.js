@@ -13,7 +13,7 @@ export function parseBriefView(params, topics = allTopics) {
 
 export function briefOptions(reports, by, topics = allTopics) {
   const options = by === 'alert'
-    ? LEVELS.map(value => ({ value, label: impact[value] }))
+    ? LEVELS.filter(value => reports.some(report => report.severity === Number(value))).map(value => ({ value, label: impact[value] }))
     : topics.filter(topic => reports.some(report => report.topic === topic)).map(topic => ({ value: topic, label: topic }))
   return [{ value: 'all', label: 'Show all' }, ...options]
 }
