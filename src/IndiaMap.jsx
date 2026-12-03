@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Compass, MapPin, Minus, Plus, RotateCcw } from 'lucide-react'
 import { cities, impact } from './data'
+import { cssVar, onThemeChange } from './theme'
 
 import boundary from './india-boundary.json'
 
@@ -40,24 +41,26 @@ export default function IndiaMap({ records, open }) {
   const selectedReports = groups[selected]
 
   useEffect(() => {
-    const context = canvas.current.getContext('2d')
-    context.setTransform(2, 0, 0, 2, 0, 0)
-    context.clearRect(0, 0, boundary.width, boundary.height)
-    const outline = new Path2D(boundary.path)
-    const fill = context.createLinearGradient(110, 25, 430, 410)
-    fill.addColorStop(0, '#1b3445')
-    fill.addColorStop(1, '#122431')
-    context.fillStyle = fill
-    context.fill(outline, 'evenodd')
-    context.strokeStyle = '#3fb8ff'
-    context.lineWidth = 0.8
-    context.stroke(outline)
+    function draw() {
+      const context = canvas.current?.getContext('2d')
+      if (!context) return
+      context.setTransform(2, 0, 0, 2, 0, 0)
+      context.clearRect(0, 0, boundary.width, boundary.height)
+      const outline = new Path2D(boundary.path)
+      context.fillStyle = cssVar('--panel')
+      context.fill(outline, 'evenodd')
+      context.strokeStyle = cssVar('--accent')
+      context.lineWidth = 0.8
+      context.stroke(outline)
+    }
+    draw()
+    return onThemeChange(draw)
   }, [])
 
   return <section className="panel map-panel" aria-labelledby="map-heading">
     <header className="panel-heading">
       <div><h2 id="map-heading"><MapPin size={18} /> Sarvachakshu map</h2><p>{Object.keys(groups).length} locations in this view</p></div>
-      <span className="small-pill"><span className="dot" /> India</span>
+      <span className="small-pill">India</span>
     </header>
     <div className="map-scene">
       <div className="map-controls">
@@ -68,8 +71,8 @@ export default function IndiaMap({ records, open }) {
       <div className="compass" aria-hidden="true"><Compass size={29} /><span>N</span></div>
       <div className="map-art" style={{ transform: 'scale(' + zoom + ')' }}>
         <canvas ref={canvas} width={boundary.width * 2} height={boundary.height * 2} aria-hidden="true" />
-        <span className="water west" aria-hidden="true">ARABIAN SEA</span>
-        <span className="water east" aria-hidden="true">BAY OF BENGAL</span>
+        <span className="water west" aria-hidden="true">Arabian Sea</span>
+        <span className="water east" aria-hidden="true">Bay of Bengal</span>
         {Object.entries(groups).map(([city, cityReports]) => {
           const [x, y] = project(cities[city])
           const level = Math.max(...cityReports.map(item => item.severity))

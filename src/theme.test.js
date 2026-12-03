@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyTheme, onThemeChange, readStoredTheme, resolveTheme } from './theme'
+import { applyTheme, cssVar, onThemeChange, readStoredTheme, resolveTheme } from './theme'
 
 describe('resolveTheme', () => {
   it('uses a stored dark choice over a light device', () => expect(resolveTheme('dark', false)).toBe('dark'))
@@ -14,6 +14,13 @@ describe('readStoredTheme', () => {
   it('returns null when storage throws', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
     expect(readStoredTheme()).toBeNull()
+  })
+})
+
+describe('cssVar', () => {
+  it('reads a custom property set on the root', () => {
+    document.documentElement.style.setProperty('--accent', '#0b84d8')
+    expect(cssVar('--accent')).toBe('#0b84d8')
   })
 })
 

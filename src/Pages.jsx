@@ -22,7 +22,7 @@ export function Markets() {
     && (!exchange || exchange === market) && (!sector || sector === industry)
     && (!alertsOnly || Math.abs(change) >= threshold) && (!pinnedOnly || pins.includes(symbol)))
   return <>
-    <PageHeading title="India markets" description="Explore an illustrative snapshot of Indian equities on NSE and BSE."><span className="small-pill"><span className="dot" /> Sample quotes</span></PageHeading>
+    <PageHeading title="India markets" description="Explore an illustrative snapshot of Indian equities on NSE and BSE."><span className="small-pill">Sample quotes</span></PageHeading>
     <section className="panel content-panel">
       <div className="section-title"><h2>Equities monitor</h2><span>{alerts} across all instruments at or above ±{threshold}% · {pins.length} pinned</span></div>
       <div className="form-row market-filters">
@@ -36,7 +36,7 @@ export function Markets() {
       {found.length ? <div className="table-scroll"><table><thead><tr><th scope="col">Instrument</th><th scope="col">Exchange</th><th scope="col">Sector</th><th scope="col">Price</th><th scope="col">Move</th><th scope="col">Data</th><th scope="col">Pin</th></tr></thead><tbody>
         {found.map(([symbol, name, market, industry, price, change]) => <tr key={symbol}>
           <th scope="row">{symbol}<small>{name}</small></th><td>{market}</td><td>{industry}</td><td>{rupees.format(price)}</td>
-          <td className={change < 0 ? 'negative' : 'positive'}>{change > 0 ? '+' : ''}{change.toFixed(2)}%</td><td>Sample</td>
+          <td className={change < 0 ? 'negative' : 'positive'}>{change > 0 ? '+' : change < 0 ? '−' : ''}{Math.abs(change).toFixed(2)}%</td><td>Sample</td>
           <td><button className="icon-button" aria-label={(pins.includes(symbol) ? 'Unpin ' : 'Pin ') + symbol} aria-pressed={pins.includes(symbol)}
             onClick={() => setPins(values => values.includes(symbol) ? values.filter(value => value !== symbol) : [...values, symbol])}><Bookmark size={17} fill={pins.includes(symbol) ? 'currentColor' : 'none'} /></button></td>
         </tr>)}
@@ -95,7 +95,7 @@ export function Analyst({ open }) {
       <div className="suggestions">{suggested.map(item => <button key={item} onClick={() => ask(item)}>{item}<ChevronRight size={16} /></button>)}</div>
     </section>
     {answer && <section className="panel content-panel" aria-live="polite">
-      <div className="eyebrow">ARCHIVE EVIDENCE</div><h2>{answer.question}</h2>
+      <div className="eyebrow">Archive evidence</div><h2>{answer.question}</h2>
       {answer.error ? <p>{answer.error}</p> : <>
         <p><strong>{answer.current.length} matching {answer.current.length === 1 ? 'report' : 'reports'}</strong> in {answer.scope} over {answer.period}{answer.defaultPeriod ? ' (default)' : ''}. The preceding {answer.period} had {answer.previous}.</p>
         <p className="muted">Counts reflect the synthetic archive and the demo snapshot.</p>
@@ -128,7 +128,7 @@ export function Briefings({ open }) {
         {archive.map(offset => <button key={offset} aria-pressed={offset === day} onClick={() => setDay(offset)}><FileText size={16} />{date.format(new Date(+clock - offset * hour)).split(',')[0]}<ChevronRight size={15} /></button>)}
       </section>
       <article className="panel content-panel briefing">
-        <div className="eyebrow">{dataSource === 'live' ? 'OPEN-SOURCE BRIEFING' : 'SYNTHETIC BRIEFING'}</div><h2>India daily briefing</h2>
+        <div className="eyebrow">{dataSource === 'live' ? 'Open-source briefing' : 'Synthetic briefing'}</div><h2>India daily briefing</h2>
         <p className="muted">{date.format(start)} to {date.format(cutoff)} IST</p>
         <p className="brief-lede">{evidence.length} reports across {new Set(evidence.map(report => report.region)).size} states and territories in this period.</p>
         {levels.map(({ level, items }) =>
@@ -240,7 +240,7 @@ export function Access() {
     <PageHeading title="Access control" description={'Guests get in with the current 6-digit code from your Google Authenticator app. Each code works once; guest sessions end after ' + data.guestIdleMinutes + ' minutes of inactivity.'} />
     <div className="access-grid">
       <section className="panel content-panel">
-        <h2><KeyRound size={16} /> Google Authenticator <span className={'code-status ' + (data.authenticator ? 'active' : 'expired')}>{data.authenticator ? 'LINKED' : 'NOT SET UP'}</span></h2>
+        <h2><KeyRound size={16} /> Google Authenticator <span className={'code-status ' + (data.authenticator ? 'active' : 'expired')}>{data.authenticator ? 'Linked' : 'Not set up'}</span></h2>
         {!setup && <>
           <p className="muted">{data.authenticator
             ? 'To let someone in, open Google Authenticator, read the Sarvachakshu code and give it to them. It refreshes every 30 seconds.'

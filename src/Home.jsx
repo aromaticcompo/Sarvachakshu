@@ -2,10 +2,9 @@ import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, Crosshair, MapPin,
 import { useState } from 'react'
 import { byWindow, clock, dataSource, date, feed, feedMeta, impact, reports, topics } from './data'
 
-const feedLabel = { live: 'LIVE OSINT · NEON POSTGRES', neon: 'NEON POSTGRES', bundled: 'BUNDLED SAMPLE' }
+const feedLabel = { live: 'Live open-source feed', neon: 'Stored feed', bundled: 'Bundled sample' }
 const kindIcon = { news: Rss, gnews: Newspaper, youtube: PlayCircle }
 
-const levelName = ['LOW', 'ELEVATED', 'HIGH']
 const isCorroborated = r => r.verification.startsWith('Corroborated')
 
 export default function Home() {
@@ -38,15 +37,15 @@ export default function Home() {
   return <div className="ops">
     <section className="ops-head" aria-labelledby="ops-title">
       <div>
-        <p className="ops-tag"><span className="pulse" /> OPERATIONAL PICTURE · INDIA</p>
+        <p className="ops-tag">Operational picture · India</p>
         <h1 id="ops-title">Situation overview</h1>
         <p className="ops-sub">Aggregated open-source reporting across infrastructure, weather, economy, governance and public services. {dataSource === 'live' ? 'Live items are pulled from public news, Google News and YouTube feeds and auto-tagged by keyword; tags can be wrong. Sample reports are synthetic.' : 'Dataset is synthetic, for demonstration only.'}</p>
       </div>
       <div className={'posture level-' + posture}>
-        <small>OVERALL POSTURE</small>
-        <strong>{levelName[posture]}</strong>
+        <small>Overall posture</small>
+        <strong>{impact[posture]}</strong>
         <span>As of {date.format(clock)} IST</span>
-        <span className={'feed ' + dataSource}>FEED: {feedLabel[dataSource]}</span>
+        <span className={'feed ' + dataSource}>Feed: {feedLabel[dataSource]}</span>
       </div>
     </section>
 
@@ -67,15 +66,15 @@ export default function Home() {
             <td><a href={'#home?event=' + r.id}>{r.title}</a></td>
             <td className="nowrap"><MapPin size={12} /> {r.city}</td>
             <td>{r.topic}</td>
-            <td className={'mono ' + (isCorroborated(r) ? 'ok' : 'pending')}>{isCorroborated(r) ? 'CORROBORATED' : 'SINGLE SRC'}</td>
+            <td className={isCorroborated(r) ? 'ok' : 'pending'}>{isCorroborated(r) ? 'Corroborated' : 'Single source'}</td>
             <td className="mono nowrap">{date.format(r.reported)}</td>
           </tr>)}</tbody>
         </table></div>
       </section>
 
       {feed.length > 0 && <section className="ops-panel ops-priority" aria-labelledby="lf">
-        <header><h2 id="lf"><span className="pulse" /> Live open-source feed</h2>
-          <span>{okSources}/{totalSources} SOURCES OK · UPDATED {feedMeta.lastRun ? date.format(feedMeta.lastRun) : '—'}</span></header>
+        <header><h2 id="lf"><Rss size={15} /> Live open-source feed</h2>
+          <span>{okSources} of {totalSources} sources responding · updated {feedMeta.lastRun ? date.format(feedMeta.lastRun) : '—'}</span></header>
         <div className="feed-tabs" role="tablist">{[['all', 'All'], ['news', 'News outlets'], ['gnews', 'Google News'], ['youtube', 'YouTube']].map(([k, label]) =>
           <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{label}</button>)}</div>
         <ul className="feed-list">{stream.map(item => { const Icon = kindIcon[item.kind] || Rss; return <li key={item.id}>
@@ -89,7 +88,7 @@ export default function Home() {
       </section>}
 
       <section className="ops-panel" aria-labelledby="cat">
-        <header><h2 id="cat"><Radar size={15} /> Activity by category</h2><span>72H</span></header>
+        <header><h2 id="cat"><Radar size={15} /> Activity by category</h2><span>Last 72 hours</span></header>
         <ul className="ops-bars">{byTopic.map(x => <li key={x.t}>
           <a href={'#explore?' + new URLSearchParams({ topic: x.t })}>{x.t}</a>
           <div className="bar"><i className={'level-' + x.max} style={{ width: (x.n / peak * 100) + '%' }} /></div>
@@ -98,7 +97,7 @@ export default function Home() {
       </section>
 
       <section className="ops-panel" aria-labelledby="reg">
-        <header><h2 id="reg"><Crosshair size={15} /> Regional pressure index</h2><span>WEIGHTED</span></header>
+        <header><h2 id="reg"><Crosshair size={15} /> Regional pressure index</h2><span>Weighted by impact</span></header>
         <ul className="ops-bars">{regions.map(([name, score]) => <li key={name}>
           <span>{name}</span>
           <div className="bar"><i style={{ width: (score / regionPeak * 100) + '%' }} /></div>
