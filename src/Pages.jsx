@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { briefOptions, groupBrief, parseBriefView } from './briefing'
 import { ArrowUpRight, Bookmark, Check, ChevronRight, Database, FileText, KeyRound, Printer, Sparkles, Trash2, UserX } from 'lucide-react'
 import { ReportRow, useStored } from './App'
 import { byWindow, cities, clock, dataSource, date, hour, impact as impactLabel, instruments, matches, regions, reports, rupees, sources, topics } from './data'
@@ -111,14 +112,35 @@ export function Analyst({ open }) {
   </>
 }
 
-export function Briefings({ open }) {
+const shortTime = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' })
+const shortDay = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' })
+
+function Segmented({ value, options, onChange, label }) {
+  const box = useRef(null)
+  const fill = useRef(null)
+  useLayoutEffect(() => {
+    const active = box.current.querySelector('[aria-pressed="true"]')
+    if (!active) return
+    fill.current.style.width = active.offsetWidth + 'px'
+    fill.current.style.transform = 'translateX(' + (active.offsetLeft - fill.current.offsetLeft) + 'px)'
+  }, [value])
+  return <div className="seg" role="group" aria-label={label} ref={box}>
+    <span className="seg-fill" ref={fill} aria-hidden="true" />
+    {options.map(([key, text]) => <button key={key} type="button" aria-pressed={value === key} onClick={() => value !== key && onChange(key)}>{text}</button>)}
+  </div>
+}
+
+export function Briefings({ open, params, setParams }) {
   const [day, setDay] = useState(0)
   const archive = [0, 24, 48, 72, 96, 120].filter(offset => reports.some(report => byWindow(report, 24, offset)))
   const evidence = reports.filter(report => byWindow(report, 24, day))
   const cutoff = new Date(+clock - day * hour)
   const start = new Date(+cutoff - 24 * hour)
-  // Group by impact, highest first (High > Elevated > Routine), across all sectors.
-  const levels = [2, 1, 0].map(level => ({ level, items: evidence.filter(report => report.severity === level).sort((a, b) => b.reported - a.reported) })).filter(group => group.items.length)
+  const view = parseBriefView(params)
+  const options = briefOptions(evidence, view.by, topics)
+  const pick = options.some(option => option.value === view.pick) ? view.pick : 'all'
+  const groups = groupBrief(evidence, { by: view.by, pick }, topics)
+  const choose = values => setParams({ by: values.by, pick: values.pick === 'all' ? '' : values.pick })
   return <>
     <PageHeading title="Briefings" description="Read daily summaries and follow each item back to the sample archive.">
       <button onClick={() => window.print()}><Printer size={16} /> Print briefing</button>
@@ -127,18 +149,36 @@ export function Briefings({ open }) {
       <section className="panel content-panel archive"><h2>Archive</h2>
         {archive.map(offset => <button key={offset} aria-pressed={offset === day} onClick={() => setDay(offset)}><FileText size={16} />{date.format(new Date(+clock - offset * hour)).split(',')[0]}<ChevronRight size={15} /></button>)}
       </section>
-      <article className="panel content-panel briefing">
-        <div className="eyebrow">{dataSource === 'live' ? 'Open-source briefing' : 'Synthetic briefing'}</div><h2>India daily briefing</h2>
-        <p className="muted">{date.format(start)} to {date.format(cutoff)} IST</p>
+      <article className="briefing">
+        <p className="eyebrow">{dataSource === 'live' ? 'Open-source briefing' : 'Synthetic briefing'} · {shortDay.format(start)} – {shortDay.format(cutoff)} IST</p>
+        <h2>India daily briefing</h2>
         <p className="brief-lede">{evidence.length} reports across {new Set(evidence.map(report => report.region)).size} states and territories in this period.</p>
-        {levels.map(({ level, items }) =>
-          <section key={level} className={'brief-topic level-' + level}><h3>{impactLabel[level]}<span>{items.length}</span></h3>
-          <ul className="brief-items">{items.map(report => <li key={report.id} className={'brief-item level-' + report.severity}>
-            <p className="brief-meta"><span className={'impact-label level-' + report.severity}><i />{report.topic}</span><span>{report.city}</span>{report.outlet && <span>{report.outlet}</span>}<span>{date.format(report.reported)}</span></p>
-            <button className="headline" onClick={() => open(report.id)}>{report.title}<ArrowUpRight size={14} /></button>
-            {report.summary && <p className="brief-summary">{report.summary}</p>}
-          </li>)}</ul>
-        </section>)}
+        <div className="brief-controls">
+          <Segmented label="Group briefing by" value={view.by} options={[['sector', 'Sectors'], ['alert', 'Alert level']]}
+            onChange={by => choose({ by, pick: 'all' })} />
+          <div className="brief-options" role="group" aria-label={view.by === 'alert' ? 'Alert level' : 'Sector'}>
+            <span>{view.by === 'alert' ? 'Show:' : 'Sector:'}</span>
+            {options.map(option => <button key={option.value} type="button" aria-pressed={option.value === pick}
+              onClick={() => choose({ by: view.by, pick: option.value })}>{option.label}</button>)}
+          </div>
+        </div>
+        <div className="panel brief-panel">
+          {!groups.length && <p className="empty">No reports in this period.</p>}
+          {groups.map(group => <section key={group.key} className="brief-group">
+            <h3 className={group.level === undefined ? '' : 'level-' + group.level}>{group.label} <span>{group.items.length}</span></h3>
+            {group.items.map(report => <div className="brief-row" key={report.id}>
+              <time dateTime={report.reported.toISOString()}>{shortTime.format(report.reported)}</time>
+              <div>
+                <button className="headline" onClick={() => open(report.id)}>{report.title}</button>
+                <p className="brief-quiet">{view.by === 'alert'
+                  ? <>{report.topic} · {report.city}</>
+                  : <><span className={'impact-label level-' + report.severity}><i />{impactLabel[report.severity]}</span> · {report.city}</>}
+                  {report.outlet && <> · {report.outlet}</>}</p>
+                {report.summary && <p className="brief-summary">{report.summary}</p>}
+              </div>
+            </div>)}
+          </section>)}
+        </div>
       </article>
     </div>
   </>

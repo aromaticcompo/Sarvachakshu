@@ -251,21 +251,30 @@ td.nowrap svg { display: inline; vertical-align: -1px; margin-right: 3px; color:
 .evidence button svg { margin-left: auto; }
 details summary { cursor: pointer; color: var(--accent-ink); font-size: 13px; }
 
-/* Intel briefs */
+/* Intel briefs: one panel, wire-style rows */
 .brief-layout { display: grid; grid-template-columns: 190px 1fr; gap: 14px; align-items: start; }
 .archive button { display: flex; justify-content: space-between; width: 100%; margin-top: 6px; font-size: 13px; }
-.briefing { padding: 20px 24px; }
+.briefing { min-width: 0; }
 .briefing h2 { font: 700 26px/1.2 var(--font-head); }
-.brief-lede { color: var(--muted); }
-.brief-topic { margin-top: 20px; }
-.brief-topic h3 { display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); font-size: 14px; font-weight: 700; color: var(--level-ink, var(--title)); }
-.brief-topic h3 span { font-weight: 400; color: var(--muted); }
-.brief-items { list-style: none; margin: 0; padding: 0; }
-.brief-item { padding: 11px 0; border-bottom: 1px solid var(--line); }
-.brief-item:last-child { border-bottom: 0; }
-.brief-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 4px; color: var(--muted); font-size: 12px; }
-.brief-item .headline svg { display: inline; margin-left: 4px; vertical-align: -2px; color: var(--muted); }
-.brief-summary { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.brief-lede { margin-top: 4px; color: var(--muted); }
+.brief-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 16px 0 12px; }
+.seg { position: relative; display: inline-flex; padding: 2px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); }
+.seg-fill { position: absolute; top: 2px; bottom: 2px; left: 2px; width: 0; border-radius: 6px; background: var(--accent-fill); }
+.seg button { position: relative; border: 0; border-radius: 6px; background: none; padding: 5px 13px; color: var(--muted); font-size: 13px; font-weight: 600; transition: color .2s; }
+.seg button[aria-pressed="true"] { background: none; color: var(--on-accent); }
+.brief-options { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 13px; font-size: 13px; }
+.brief-options > span { color: var(--muted); }
+.brief-options button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 2px 0; background: none; color: var(--fg); }
+.brief-options button[aria-pressed="true"] { background: none; border-bottom-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.brief-panel { padding: 2px 18px 8px; }
+.brief-group h3 { display: flex; align-items: baseline; gap: 8px; margin-top: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); font-size: 14px; font-weight: 700; color: var(--level-ink, var(--title)); }
+.brief-group h3 span { font-weight: 400; color: var(--muted); }
+.brief-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.brief-group:last-child .brief-row:last-child { border-bottom: 0; }
+.brief-row time { padding-top: 1px; color: var(--muted); font-size: 12.5px; }
+.brief-row .headline { font-size: 14.5px; }
+.brief-quiet { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.brief-summary { margin-top: 4px; color: var(--muted); font-size: 13.5px; line-height: 1.6; max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Watchlist, sources, modules */
 .rule { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: 5px 0; font-size: 14px; }
@@ -394,7 +403,9 @@ details summary { cursor: pointer; color: var(--accent-ink); font-size: 13px; }
   .website-header, .website-footer, .archive, .subpage-hero, dialog { display: none; }
   .brief-layout { display: block; }
   .website #main-content { width: 100%; padding: 0; }
-  .briefing { border: 0; }
-  .brief-item { break-inside: avoid; }
+  .brief-panel { border: 0; }
+  .brief-controls { display: none; }
+  .brief-row { break-inside: avoid; }
+  .brief-row time, .brief-quiet, .brief-group h3, .headline, h1, h2 { color: black !important; }
   .brief-summary { -webkit-line-clamp: unset; color: black !important; }
 }

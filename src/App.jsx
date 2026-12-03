@@ -182,14 +182,17 @@ export default function App() {
 
   useEffect(() => { window.scrollTo(0, 0) }, [page])
 
-  const update = (key, value) => {
+  const setParams = values => {
     const params = new URLSearchParams(route.params)
-    if (value) params.set(key, value)
-    else params.delete(key)
+    for (const [key, value] of Object.entries(values)) {
+      if (value) params.set(key, value)
+      else params.delete(key)
+    }
     const next = '#' + page + (params.size ? '?' + params.toString() : '')
     history.replaceState(null, '', next)
     setRoute({ page, params })
   }
+  const update = (key, value) => setParams({ [key]: value })
   const toggle = id => setBookmarkIds(values => values.includes(id) ? values.filter(value => value !== id) : [...values, id])
   const open = id => update('event', id)
   const set = (key, value) => {
@@ -287,7 +290,7 @@ export default function App() {
         </>}
         {page === 'markets' && <Markets />}
         {page === 'analyst' && <Analyst open={open} />}
-        {page === 'briefings' && <Briefings open={open} />}
+        {page === 'briefings' && <Briefings open={open} params={route.params} setParams={setParams} />}
         {page === 'watchlist' && <Watchlist {...rowProps} />}
         {page === 'sources' && <Sources />}
         {page === 'modules' && <Modules />}
