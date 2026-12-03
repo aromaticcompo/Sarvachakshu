@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { briefOptions, groupBrief, parseBriefView } from './briefing'
+import { cascadeIn, fanIn, slideTo } from './motion'
 import { ArrowUpRight, Bookmark, Check, ChevronRight, Database, FileText, KeyRound, Printer, Sparkles, Trash2, UserX } from 'lucide-react'
 import { ReportRow, useStored } from './App'
 import { byWindow, cities, clock, dataSource, date, hour, impact as impactLabel, instruments, matches, regions, reports, rupees, sources, topics } from './data'
@@ -118,12 +119,16 @@ const shortDay = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'shor
 function Segmented({ value, options, onChange, label }) {
   const box = useRef(null)
   const fill = useRef(null)
+  const placed = useRef(false)
+  const active = () => box.current?.querySelector('[aria-pressed="true"]')
   useLayoutEffect(() => {
-    const active = box.current.querySelector('[aria-pressed="true"]')
-    if (!active) return
-    fill.current.style.width = active.offsetWidth + 'px'
-    fill.current.style.transform = 'translateX(' + (active.offsetLeft - fill.current.offsetLeft) + 'px)'
+    slideTo(fill.current, active(), !placed.current)
+    placed.current = true
   }, [value])
+  useEffect(() => {
+    // Button widths change once the web fonts arrive; re-place the fill without animating.
+    document.fonts?.ready.then(() => slideTo(fill.current, active(), true))
+  }, [])
   return <div className="seg" role="group" aria-label={label} ref={box}>
     <span className="seg-fill" ref={fill} aria-hidden="true" />
     {options.map(([key, text]) => <button key={key} type="button" aria-pressed={value === key} onClick={() => value !== key && onChange(key)}>{text}</button>)}
@@ -141,6 +146,15 @@ export function Briefings({ open, params, setParams }) {
   const pick = options.some(option => option.value === view.pick) ? view.pick : 'all'
   const groups = groupBrief(evidence, { by: view.by, pick }, topics)
   const choose = values => setParams({ by: values.by, pick: values.pick === 'all' ? '' : values.pick })
+  const panel = useRef(null)
+  const optionRow = useRef(null)
+  const shown = useRef(null)
+  useLayoutEffect(() => {
+    const previous = shown.current
+    shown.current = view.by
+    if (previous && previous !== view.by) fanIn(optionRow.current.querySelectorAll('button'))
+    cascadeIn(panel.current.querySelectorAll('.brief-group h3, .brief-row, .empty'))
+  }, [day, view.by, pick])
   return <>
     <PageHeading title="Briefings" description="Read daily summaries and follow each item back to the sample archive.">
       <button onClick={() => window.print()}><Printer size={16} /> Print briefing</button>
@@ -156,13 +170,13 @@ export function Briefings({ open, params, setParams }) {
         <div className="brief-controls">
           <Segmented label="Group briefing by" value={view.by} options={[['sector', 'Sectors'], ['alert', 'Alert level']]}
             onChange={by => choose({ by, pick: 'all' })} />
-          <div className="brief-options" role="group" aria-label={view.by === 'alert' ? 'Alert level' : 'Sector'}>
+          <div className="brief-options" ref={optionRow} role="group" aria-label={view.by === 'alert' ? 'Alert level' : 'Sector'}>
             <span>{view.by === 'alert' ? 'Show:' : 'Sector:'}</span>
             {options.map(option => <button key={option.value} type="button" aria-pressed={option.value === pick}
               onClick={() => choose({ by: view.by, pick: option.value })}>{option.label}</button>)}
           </div>
         </div>
-        <div className="panel brief-panel">
+        <div className="panel brief-panel" ref={panel}>
           {!groups.length && <p className="empty">No reports in this period.</p>}
           {groups.map(group => <section key={group.key} className="brief-group">
             <h3 className={group.level === undefined ? '' : 'level-' + group.level}>{group.label} <span>{group.items.length}</span></h3>
