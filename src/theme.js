@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 export const THEME_KEY = 'sarvachakshu-theme'
 const PAGE_COLOR = { light: '#f2f8fd', dark: '#06182a' }
@@ -46,6 +46,8 @@ export function cssVar(name) {
 
 export function useTheme() {
   const [theme, setTheme] = useState(currentTheme)
+  // Every component using the hook follows a change made anywhere on the page.
+  useEffect(() => onThemeChange(setTheme), [])
   const toggle = useCallback(() => {
     const next = theme === 'dark' ? 'light' : 'dark'
     try { localStorage.setItem(THEME_KEY, next) } catch { /* private mode: keep it for this session */ }

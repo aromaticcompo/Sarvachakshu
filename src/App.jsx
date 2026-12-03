@@ -7,6 +7,7 @@ import {
 import { Moon, Sun } from 'lucide-react'
 import { useTheme } from './theme'
 import Home from './Home'
+import ThemedRadar from './components/ThemedRadar'
 import { Access, Analyst, Briefings, Markets, Modules, Sources, Watchlist } from './Pages'
 import { logout, sessionRole, useIdleTimeout } from './session'
 import { byWindow, clock, dataSource, date, impact, matches, regions, reports, topics } from './data'
@@ -229,6 +230,7 @@ export default function App() {
   }
 
   return <div className="website">
+    <ThemedRadar placement="site" />
     <a className="skip" href="#main-content" onClick={event => { event.preventDefault(); document.getElementById('main-content').focus() }}>Skip to content</a>
     <header className="website-header">
       <div className="website-header-inner">
