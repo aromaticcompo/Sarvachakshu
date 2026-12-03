@@ -3,8 +3,8 @@ import { makeCookie, readCookie, validSession } from './api/_lib/auth.js'
 
 export const config = {
   runtime: 'nodejs',
-  // Everything except the gate page, the sign-in API, the cron job and the favicon requires a session.
-  matcher: ['/((?!gate\\.html|gate\\.css|api/auth|api/ingest|favicon\\.ico).*)'],
+  // Everything except the sign-in bundle (/gate/), the sign-in API, the cron job and the favicon requires a session.
+  matcher: ['/((?!gate/|api/auth|api/ingest|favicon\\.ico).*)'],
 }
 
 export default async function middleware(request) {
@@ -17,7 +17,7 @@ export default async function middleware(request) {
   if (!session) {
     if (isApi) return Response.json({ error: 'Session required' }, { status: 401 })
     if (isAsset) return new Response('Session required', { status: 401 })
-    return rewrite(new URL('/gate.html', request.url))
+    return rewrite(new URL('/gate/index.html', request.url))
   }
   // Slide the inactivity window on real activity (not on asset fetches).
   if (!isAsset && Date.now() - cookie.last > 30_000) {

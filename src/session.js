@@ -16,7 +16,7 @@ export const sessionRole = () => role
 
 export async function logout(expired = false) {
   try { await fetch('/api/auth?action=logout', { method: 'POST' }) } catch { /* ignore */ }
-  location.replace('/gate.html' + (expired ? '?expired=1' : ''))
+  location.replace('/gate/' + (expired ? '?expired=1' : ''))
 }
 
 // Any API call answered with 401 means the session ended: go back to the gate.
@@ -24,7 +24,7 @@ const nativeFetch = window.fetch.bind(window)
 window.fetch = async (...args) => {
   const res = await nativeFetch(...args)
   const url = String(args[0]?.url || args[0])
-  if (res.status === 401 && url.includes('/api/') && !url.includes('/api/auth')) location.replace('/gate.html?expired=1')
+  if (res.status === 401 && url.includes('/api/') && !url.includes('/api/auth')) location.replace('/gate/?expired=1')
   return res
 }
 
@@ -36,7 +36,7 @@ export function useIdleTimeout() {
     const activity = () => {
       lastActive = Date.now()
       // Tell the server about activity at most once a minute so the session keeps sliding.
-      if (Date.now() - lastPing > 60_000) { lastPing = Date.now(); nativeFetch('/api/auth?action=me', { cache: 'no-store' }).then(r => { if (r.status === 401) location.replace('/gate.html?expired=1') }).catch(() => {}) }
+      if (Date.now() - lastPing > 60_000) { lastPing = Date.now(); nativeFetch('/api/auth?action=me', { cache: 'no-store' }).then(r => { if (r.status === 401) location.replace('/gate/?expired=1') }).catch(() => {}) }
     }
     const events = ['pointerdown', 'keydown', 'scroll', 'mousemove', 'touchstart', 'visibilitychange']
     events.forEach(e => window.addEventListener(e, activity, { passive: true }))

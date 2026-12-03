@@ -4,7 +4,10 @@ import {
   Clock3, CloudRain, Landmark, ShieldAlert, TriangleAlert,
   KeyRound, LogOut, MapPin, Radio, Eye, Search, SlidersHorizontal, TrainFront, X,
 } from 'lucide-react'
+import { Moon, Sun } from 'lucide-react'
+import { useTheme } from './theme'
 import Home from './Home'
+import ThemedRadar from './components/ThemedRadar'
 import { Access, Analyst, Briefings, Markets, Modules, Sources, Watchlist } from './Pages'
 import { logout, sessionRole, useIdleTimeout } from './session'
 import { byWindow, clock, dataSource, date, impact, matches, regions, reports, topics } from './data'
@@ -150,6 +153,7 @@ export default function App() {
   const [savedOnly, setSavedOnly] = useState(false)
   const [sort, setSort] = useState('reported')
   const [bookmarkIds, setBookmarkIds] = useStored('bookmarks')
+  const [theme, toggleTheme] = useTheme()
   const [globalSearch, setGlobalSearch] = useState(() => route.params.get('q') || '')
   const [mobileFilters, setMobileFilters] = useState(false)
   const [mobileView, setMobileView] = useState(() => route.params.has('q') || route.params.has('topic') ? 'feed' : 'map')
@@ -179,14 +183,17 @@ export default function App() {
 
   useEffect(() => { window.scrollTo(0, 0) }, [page])
 
-  const update = (key, value) => {
+  const setParams = values => {
     const params = new URLSearchParams(route.params)
-    if (value) params.set(key, value)
-    else params.delete(key)
+    for (const [key, value] of Object.entries(values)) {
+      if (value) params.set(key, value)
+      else params.delete(key)
+    }
     const next = '#' + page + (params.size ? '?' + params.toString() : '')
     history.replaceState(null, '', next)
     setRoute({ page, params })
   }
+  const update = (key, value) => setParams({ [key]: value })
   const toggle = id => setBookmarkIds(values => values.includes(id) ? values.filter(value => value !== id) : [...values, id])
   const open = id => update('event', id)
   const set = (key, value) => {
@@ -223,10 +230,11 @@ export default function App() {
   }
 
   return <div className="website">
+    <ThemedRadar placement="site" />
     <a className="skip" href="#main-content" onClick={event => { event.preventDefault(); document.getElementById('main-content').focus() }}>Skip to content</a>
     <header className="website-header">
       <div className="website-header-inner">
-        <a className="website-brand" href="#home" aria-label="Sarvachakshu India home"><span><Eye size={22} /></span><strong>Sarvachakshu <small>सर्वचक्षु · OSINT · INDIA</small></strong></a>
+        <a className="website-brand" href="#home" aria-label="Sarvachakshu India home"><span><Eye size={22} /></span><strong>Sarvachakshu <small>सर्वचक्षु · open-source monitoring, India</small></strong></a>
         <nav className="website-nav" aria-label="Primary">
           {routes.slice(0, 5).map(([label, id]) => <a key={id} href={'#' + id} aria-current={page === id ? 'page' : undefined}>{label}</a>)}
         </nav>
@@ -240,6 +248,9 @@ export default function App() {
           else location.hash = 'explore' + (value ? '?' + new URLSearchParams({ q: value }) : '')
         }}><Search size={16} /><input aria-label="Search India reports" type="search" placeholder="Search India reports…" value={globalSearch} onChange={event => setGlobalSearch(event.target.value)} /></form>
         <a className="top-icon icon-button" href="#watchlist" aria-label="Open watchlist"><Bookmark size={17} /></a>
+        <button className="top-icon icon-button" onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+          {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>
         {isOwner && <a className="top-icon icon-button" href="#access" aria-label="Manage access codes" title="Access codes"><KeyRound size={17} /></a>}
         {sessionRole() && <button className="top-icon icon-button" onClick={() => logout()} aria-label="Sign out" title="Sign out"><LogOut size={17} /></button>}
       </div>
@@ -249,7 +260,7 @@ export default function App() {
         {page === 'explore' && <>
           <div className="hero">
             <div><h1>Geospatial view</h1><p>Filter incident reporting by region, category, impact and time window.</p></div>
-            <div className="snapshot"><Clock3 size={16} /><div><small>{dataSource === 'live' ? 'LIVE · LAST LOADED' : 'DEMO SNAPSHOT'}</small><strong>{date.format(clock)} IST</strong></div></div>
+            <div className="snapshot"><Clock3 size={16} /><div><small>{dataSource === 'live' ? 'Live, last loaded' : 'Demo snapshot'}</small><strong>{date.format(clock)} IST</strong></div></div>
           </div>
           <div className="mobile-toolbar">
             <div role="tablist" aria-label="Explore view" onKeyDown={changeMobileView}>
@@ -281,7 +292,7 @@ export default function App() {
         </>}
         {page === 'markets' && <Markets />}
         {page === 'analyst' && <Analyst open={open} />}
-        {page === 'briefings' && <Briefings open={open} />}
+        {page === 'briefings' && <Briefings open={open} params={route.params} setParams={setParams} />}
         {page === 'watchlist' && <Watchlist {...rowProps} />}
         {page === 'sources' && <Sources />}
         {page === 'modules' && <Modules />}
@@ -293,7 +304,7 @@ export default function App() {
     </footer>
     {mobileFilters && <Modal label="Report filters" onClose={() => setMobileFilters(false)}><Filters {...{ filters, set, clear }} /><button className="primary-button" onClick={() => setMobileFilters(false)}>Done</button></Modal>}
     {detail && <Modal label="Event details" onClose={() => update('event', '')}>
-      <div className="eyebrow">{detail.link ? 'LIVE REPORT' : 'SAMPLE REPORT'} · {detail.id}</div>
+      <div className="eyebrow">{detail.link ? 'Live report' : 'Sample report'} · <span className="mono">{detail.id}</span></div>
       <h2 className="detail-title">{detail.title}</h2>
       <p className="detail-place"><MapPin size={16} /> {detail.city === detail.region ? detail.city : detail.city + ', ' + detail.region} · India</p>
       <p>{detail.summary}</p>
