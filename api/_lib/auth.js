@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { neon } from '@neondatabase/serverless'
 
 export const GUEST_IDLE_MS = 15 * 60_000          // guests: 15 minutes of inactivity
-export const OWNER_IDLE_MS = 7 * 24 * 3600_000    // owner: 7 days of inactivity
+export const OWNER_IDLE_MS = 24 * 3600_000        // owner: 24 hours of inactivity
 export const CODE_TTL_MS = 24 * 3600_000          // unused codes expire after 24 hours
 export const COOKIE = 'sc_session'
 
@@ -39,7 +39,14 @@ export function readCookie(header) {
 export const newSessionId = () => randomBytes(18).toString('base64url')
 export const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0')
 
-export async function ensureTables() {
+// Creates the auth tables once per warm function instance (the ALTERs take a table lock, so not on every request).
+let tablesReady = null
+export function ensureTables() {
+  tablesReady ||= createTables().catch(error => { tablesReady = null; throw error })
+  return tablesReady
+}
+
+async function createTables() {
   await sql`CREATE TABLE IF NOT EXISTS auth_sessions (
     id text PRIMARY KEY, role text NOT NULL, code_hash text, label text,
     created_at timestamptz NOT NULL DEFAULT now(), last_seen timestamptz NOT NULL DEFAULT now(),
@@ -49,7 +56,11 @@ export async function ensureTables() {
     expires_at timestamptz NOT NULL, used_at timestamptz, revoked boolean NOT NULL DEFAULT false)`
   await sql`CREATE TABLE IF NOT EXISTS auth_settings (key text PRIMARY KEY, value text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`
   await sql`CREATE TABLE IF NOT EXISTS totp_used (step bigint PRIMARY KEY, used_at timestamptz NOT NULL DEFAULT now())`
+  await sql`CREATE TABLE IF NOT EXISTS owner_totp_used (step bigint PRIMARY KEY, used_at timestamptz NOT NULL DEFAULT now())`
   await sql`CREATE TABLE IF NOT EXISTS auth_attempts (ip text NOT NULL, at timestamptz NOT NULL DEFAULT now())`
+  await sql`ALTER TABLE auth_attempts ADD COLUMN IF NOT EXISTS id bigserial`
+  await sql`ALTER TABLE auth_attempts ADD COLUMN IF NOT EXISTS kind text`
+  await sql`CREATE INDEX IF NOT EXISTS auth_attempts_at_idx ON auth_attempts (at)`
 }
 
 // Checks the session against the database (revocation + server-side idle limit) and slides last_seen.
