@@ -267,57 +267,78 @@ export function Modules() {
   </>
 }
 
-export function Access() {
-  const [data, setData] = useState({ sessions: [], guestIdleMinutes: 15, authenticator: false })
+function AuthenticatorPanel({ linked, post, onLinked }) {
   const [setup, setSetup] = useState(null)
+  const [starting, setStarting] = useState(false)
   const [qr, setQr] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [msg, setMsg] = useState('')
-  const load = () => fetch('/api/auth?action=sessions', { cache: 'no-store' }).then(r => r.json()).then(setData).catch(() => {})
-  useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t) }, [])
-  const post = (action, payload = {}) => fetch('/api/auth?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(async r => ({ ok: r.ok, ...(await r.json()) }))
+  const [current, setCurrent] = useState('')
+  const [msg, setMsg] = useState({ text: '', ok: false })
   const start = async () => {
-    setMsg(''); setConfirm('')
-    const result = await post('totp-setup')
-    setSetup(result)
-    const QR = await import('qrcode')
-    setQr(await QR.toDataURL(result.otpauth, { margin: 1, width: 220, color: { dark: '#0b1117', light: '#ffffff' } }))
+    setStarting(true)
+    setMsg({ text: '', ok: false }); setConfirm(''); setCurrent('')
+    try {
+      const result = await post('totp-setup')
+      if (!result.ok) return setMsg({ text: result.error || 'Could not start setup.', ok: false })
+      try {
+        const QR = await import('qrcode')
+        setQr(await QR.toDataURL(result.otpauth, { margin: 1, width: 220, color: { dark: '#0b1117', light: '#ffffff' } }))
+      } catch {
+        setQr('')
+      }
+      setSetup(result)
+    } catch {
+      setMsg({ text: 'Could not start setup.', ok: false })
+    } finally {
+      setStarting(false)
+    }
   }
   const finish = async event => {
     event.preventDefault()
-    const result = await post('totp-confirm', { code: confirm })
-    if (!result.ok) return setMsg(result.error)
-    setSetup(null); setQr(''); setMsg('Authenticator linked. The gate now accepts codes from your app.'); load()
+    const result = await post('totp-confirm', { code: confirm, currentCode: current })
+    if (!result.ok) return setMsg({ text: result.error, ok: false })
+    setSetup(null); setQr(''); setMsg({ text: 'Authenticator linked. Owner sign-in now requires your password and a code.', ok: true }); onLinked()
   }
+  const digits = setter => e => setter(e.target.value.replace(/\D/g, '').slice(0, 6))
+  return <section className="panel content-panel">
+    <h2><KeyRound size={16} /> Owner authenticator <span className={'code-status ' + (linked ? 'active' : 'expired')}>{linked ? 'Linked' : 'Not set up'}</span></h2>
+    {!setup && <>
+      <p className="muted">{linked
+        ? 'Use a code from this entry with your password to sign in. The same entry also generates guest codes for now.'
+        : 'Link your authenticator app to require a code for owner sign-in and enable guest access.'}</p>
+      <button className="primary-button" onClick={start} disabled={starting}>{linked ? 'Re-link to a new phone' : 'Set up authenticator'}</button>
+    </>}
+    {setup && <form className="totp-setup" onSubmit={finish}>
+      {qr && <><ol>
+        <li>Open <strong>Google Authenticator</strong>, tap <strong>+</strong>, then <strong>Scan a QR code</strong>.</li>
+        <li>Scan this code:</li>
+      </ol>
+      <img src={qr} alt="QR code to add the Sarvachakshu entry to Google Authenticator" width="220" height="220" /></>}
+      <details open={!qr}><summary>Enter the key manually</summary><code>{setup.secret.match(/.{1,4}/g).join(' ')}</code><small>Account: Sarvachakshu · Access · Time-based</small></details>
+      <ol start={qr ? 3 : 1}><li>Type the 6-digit code the app now shows for the new entry:</li></ol>
+      <div className="access-form">
+        <input value={confirm} onChange={digits(setConfirm)} inputMode="numeric" placeholder="123456" aria-label="Code from the new entry" />
+        {linked && <input value={current} onChange={digits(setCurrent)} inputMode="numeric" placeholder="Current code" aria-label="Code from your current owner entry" />}
+        <button className="primary-button" type="submit" disabled={confirm.length !== 6 || (linked && current.length !== 6)}>Confirm</button>
+      </div>
+      {linked && <p className="muted">To replace a linked owner entry, also type a fresh code from the current one.</p>}
+      <button type="button" className="link-button" onClick={() => { setSetup(null); setQr('') }}>Cancel</button>
+      {linked && <p className="muted">Your current phone keeps working until you confirm the new one.</p>}
+    </form>}
+    {msg.text && <p className={'access-msg' + (msg.ok ? ' ok' : '')}>{msg.text}</p>}
+  </section>
+}
+
+export function Access() {
+  const [data, setData] = useState({ sessions: [], guestIdleMinutes: 15, authenticator: false })
+  const load = () => fetch('/api/auth?action=sessions', { cache: 'no-store' }).then(r => r.json()).then(setData).catch(() => {})
+  useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t) }, [])
+  const post = (action, payload = {}) => fetch('/api/auth?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(async r => ({ ok: r.ok, ...(await r.json()) }))
   const revoke = async payload => { await post('revoke', payload); load() }
   return <>
     <PageHeading title="Access control" description={'Guests get in with the current 6-digit code from your Google Authenticator app. Each code works once; guest sessions end after ' + data.guestIdleMinutes + ' minutes of inactivity.'} />
     <div className="access-grid">
-      <section className="panel content-panel">
-        <h2><KeyRound size={16} /> Google Authenticator <span className={'code-status ' + (data.authenticator ? 'active' : 'expired')}>{data.authenticator ? 'Linked' : 'Not set up'}</span></h2>
-        {!setup && <>
-          <p className="muted">{data.authenticator
-            ? 'To let someone in, open Google Authenticator, read the Sarvachakshu code and give it to them. It refreshes every 30 seconds.'
-            : 'Link your authenticator app once. Until then, nobody but you can get past the gate.'}</p>
-          <button className="primary-button" onClick={start}>{data.authenticator ? 'Re-link to a new phone' : 'Set up authenticator'}</button>
-        </>}
-        {setup && <form className="totp-setup" onSubmit={finish}>
-          <ol>
-            <li>Open <strong>Google Authenticator</strong>, tap <strong>+</strong>, then <strong>Scan a QR code</strong>.</li>
-            <li>Scan this code:</li>
-          </ol>
-          {qr && <img src={qr} alt="QR code to add Sarvachakshu to Google Authenticator" width="220" height="220" />}
-          <details><summary>Can’t scan? Enter the key manually</summary><code>{setup.secret.match(/.{1,4}/g).join(' ')}</code><small>Account: Sarvachakshu · Time-based</small></details>
-          <ol start="3"><li>Type the 6-digit code the app now shows:</li></ol>
-          <div className="access-form">
-            <input value={confirm} onChange={e => setConfirm(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" placeholder="123456" aria-label="Code from the app" />
-            <button className="primary-button" type="submit" disabled={confirm.length !== 6}>Confirm</button>
-          </div>
-          <button type="button" className="link-button" onClick={() => { setSetup(null); setQr('') }}>Cancel</button>
-          {data.authenticator && <p className="muted">Your current phone keeps working until you confirm the new one.</p>}
-        </form>}
-        {msg && <p className={'access-msg' + (msg.startsWith('Authenticator') ? ' ok' : '')}>{msg}</p>}
-      </section>
+      <AuthenticatorPanel linked={data.authenticator} post={post} onLinked={load} />
       <section className="panel content-panel">
         <h2><UserX size={16} /> Active guest sessions <span className="count">{data.sessions.length}</span></h2>
         {!data.sessions.length && <p className="muted">No guests are signed in.</p>}

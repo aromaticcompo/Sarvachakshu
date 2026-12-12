@@ -40,6 +40,8 @@ X/Twitter and Instagram are not included: they do not offer free access to other
 ## Restricted access
 Every page and API route is behind `middleware.js`. Visitors see `/gate.html` and must enter the **current 6-digit code from the owner's Google Authenticator** (TOTP, RFC 6238; each code accepted once). The owner signs in with `OWNER_PASSWORD` (Vercel environment variable) and links the authenticator by scanning a QR code on the **Access** page (key icon in the header).
 
-- Guest sessions end after **15 minutes of inactivity**; the owner's after 7 days.
+- Guest sessions end after **15 minutes of inactivity**; the owner's after 24 hours.
 - Sessions and the authenticator secret live in Neon (`auth_sessions`, `auth_settings`); the owner can end guest sessions at any time.
-- 8 failed attempts from one IP within 15 minutes are blocked.
+- 8 failed attempts from one IP within 15 minutes are blocked, and after 30 failed attempts of one kind (guest code or owner sign-in) from all addresses in 15 minutes, that kind of sign-in pauses until the window clears. Attempts are counted under a database lock, so parallel requests can't slip past the limit.
+- **Owner sign-in:** use the password alone until an authenticator is linked. Once linked, enter the password and a 6-digit code from the same entry used for guest access. Each code can be used once across owner and guest sign-ins. Replacing the entry requires a fresh code from the current entry and a code from the new one.
+- `/api/ingest` (the daily cron) requires `CRON_SECRET` to be set in Vercel; Vercel Cron sends it automatically. Without it the route refuses every call, and the feed still refreshes when someone visits.

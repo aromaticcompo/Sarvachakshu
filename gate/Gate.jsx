@@ -34,6 +34,7 @@ export default function Gate() {
   const [owner, setOwner] = useState(false)
   const [digits, setDigits] = useState(EMPTY)
   const [password, setPassword] = useState('')
+  const [ownerCode, setOwnerCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(() => ({ text: expired ? 'Session expired after inactivity. Enter a new code.' : '', ok: false }))
   const boxes = useRef([])
@@ -61,6 +62,7 @@ export default function Gate() {
       setMessage({ text: error.message, ok: false })
       setBusy(false)
       if (action === 'code') { setDigits(EMPTY); boxes.current[0]?.focus() }
+      else setOwnerCode('')
     }
   }
 
@@ -111,11 +113,14 @@ export default function Gate() {
         <button className="go" type="submit" disabled={!complete || busy}>Verify</button>
       </form>}
 
-      {owner && <form onSubmit={event => { event.preventDefault(); if (!busy) submit('owner', { password }) }}>
+      {owner && <form onSubmit={event => { event.preventDefault(); if (!busy) submit('owner', { password, code: ownerCode }) }}>
         <h1>Owner sign-in</h1>
-        <p className="sub">Sign in with the owner password to manage access.</p>
+        <p className="sub">Sign in with the owner password. Once you link an authenticator, enter the 6-digit code from your authenticator app too.</p>
         <input className="pw" ref={passwordBox} type="password" name="password" autoComplete="current-password"
           placeholder="Owner password" aria-label="Owner password" value={password} onChange={event => setPassword(event.target.value)} />
+        <input className="pw" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+          placeholder="6-digit code (if linked)" aria-label="Owner authenticator code" value={ownerCode}
+          onChange={event => setOwnerCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />
         <button className="go" type="submit" disabled={busy}>Sign in</button>
       </form>}
 
