@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { GLOBAL_LIMIT, PER_IP_LIMIT, reserveAttempt } from './attempts.js'
 
 // A stand-in for the Neon client: records queries and answers the transaction with given counts.
@@ -7,12 +7,9 @@ function fakeSql({ perIp, global }) {
   const sql = (strings, ...values) => {
     const text = strings.join('?')
     log.push(text)
-    return Promise.resolve([])
+    return { text, values }
   }
-  sql.transaction = async (queries, options) => {
-    log.push('transaction:' + options.isolationLevel)
-    return [[{}], [{ id: 42 }], [{ per_ip: perIp, global }]]
-  }
+  sql.transaction = vi.fn(async () => [[{}], [{ id: 42 }], [{ per_ip: perIp, global }]])
   return { sql, log }
 }
 
@@ -24,13 +21,13 @@ describe('reserveAttempt', () => {
   })
 
   it('takes the advisory lock, inserts and counts inside one transaction', async () => {
-    const { sql, log } = fakeSql({ perIp: 1, global: 1 })
+    const { sql } = fakeSql({ perIp: 1, global: 1 })
     await reserveAttempt(sql, '1.2.3.4', 'owner')
-    const [lock, insert, count] = log
-    expect(lock).toContain('pg_advisory_xact_lock')
-    expect(insert).toContain('INSERT INTO auth_attempts')
-    expect(count).toContain('count(*)')
-    expect(log).toContain('transaction:ReadCommitted')
+    expect(sql.transaction).toHaveBeenCalledExactlyOnceWith([
+      { text: 'SELECT pg_advisory_xact_lock(hashtext(?))', values: ['sarvachakshu:auth_attempts'] },
+      { text: 'INSERT INTO auth_attempts (ip, kind) VALUES (?, ?) RETURNING id', values: ['1.2.3.4', 'owner'] },
+      { text: expect.stringMatching(/^SELECT count\(\*\).*\s+count\(\*\).*\s+FROM auth_attempts/), values: ['1.2.3.4', 'owner'] },
+    ], { isolationLevel: 'ReadCommitted' })
   })
 
   it('refuses and releases the row once one IP has used its limit', async () => {

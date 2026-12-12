@@ -269,17 +269,29 @@ export function Modules() {
 
 function AuthenticatorPanel({ linked, post, onLinked }) {
   const [setup, setSetup] = useState(null)
+  const [starting, setStarting] = useState(false)
   const [qr, setQr] = useState('')
   const [confirm, setConfirm] = useState('')
   const [current, setCurrent] = useState('')
   const [msg, setMsg] = useState({ text: '', ok: false })
   const start = async () => {
+    setStarting(true)
     setMsg({ text: '', ok: false }); setConfirm(''); setCurrent('')
-    const result = await post('totp-setup')
-    if (!result.ok) return setMsg({ text: result.error || 'Could not start setup.', ok: false })
-    setSetup(result)
-    const QR = await import('qrcode')
-    setQr(await QR.toDataURL(result.otpauth, { margin: 1, width: 220, color: { dark: '#0b1117', light: '#ffffff' } }))
+    try {
+      const result = await post('totp-setup')
+      if (!result.ok) return setMsg({ text: result.error || 'Could not start setup.', ok: false })
+      try {
+        const QR = await import('qrcode')
+        setQr(await QR.toDataURL(result.otpauth, { margin: 1, width: 220, color: { dark: '#0b1117', light: '#ffffff' } }))
+      } catch {
+        setQr('')
+      }
+      setSetup(result)
+    } catch {
+      setMsg({ text: 'Could not start setup.', ok: false })
+    } finally {
+      setStarting(false)
+    }
   }
   const finish = async event => {
     event.preventDefault()
@@ -294,16 +306,16 @@ function AuthenticatorPanel({ linked, post, onLinked }) {
       <p className="muted">{linked
         ? 'Use a code from this entry with your password to sign in. The same entry also generates guest codes for now.'
         : 'Link your authenticator app to require a code for owner sign-in and enable guest access.'}</p>
-      <button className="primary-button" onClick={start}>{linked ? 'Re-link to a new phone' : 'Set up authenticator'}</button>
+      <button className="primary-button" onClick={start} disabled={starting}>{linked ? 'Re-link to a new phone' : 'Set up authenticator'}</button>
     </>}
     {setup && <form className="totp-setup" onSubmit={finish}>
-      <ol>
+      {qr && <><ol>
         <li>Open <strong>Google Authenticator</strong>, tap <strong>+</strong>, then <strong>Scan a QR code</strong>.</li>
         <li>Scan this code:</li>
       </ol>
-      {qr && <img src={qr} alt="QR code to add the Sarvachakshu entry to Google Authenticator" width="220" height="220" />}
-      <details><summary>Can’t scan? Enter the key manually</summary><code>{setup.secret.match(/.{1,4}/g).join(' ')}</code><small>Account: Sarvachakshu · Access · Time-based</small></details>
-      <ol start="3"><li>Type the 6-digit code the app now shows for the new entry:</li></ol>
+      <img src={qr} alt="QR code to add the Sarvachakshu entry to Google Authenticator" width="220" height="220" /></>}
+      <details open={!qr}><summary>Enter the key manually</summary><code>{setup.secret.match(/.{1,4}/g).join(' ')}</code><small>Account: Sarvachakshu · Access · Time-based</small></details>
+      <ol start={qr ? 3 : 1}><li>Type the 6-digit code the app now shows for the new entry:</li></ol>
       <div className="access-form">
         <input value={confirm} onChange={digits(setConfirm)} inputMode="numeric" placeholder="123456" aria-label="Code from the new entry" />
         {linked && <input value={current} onChange={digits(setCurrent)} inputMode="numeric" placeholder="Current code" aria-label="Code from your current owner entry" />}

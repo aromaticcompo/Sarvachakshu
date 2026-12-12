@@ -13,23 +13,24 @@ const { default: handler } = await import('../ingest.js')
 const { ingest } = await import('./ingest.js')
 const call = async headers => { const res = {}; await handler({ headers }, res); return res }
 
-afterEach(() => { delete process.env.CRON_SECRET; ingest.mockClear() })
+afterEach(() => { vi.unstubAllEnvs(); ingest.mockClear() })
 
 describe('/api/ingest', () => {
   it('refuses every call when CRON_SECRET is not set', async () => {
+    vi.stubEnv('CRON_SECRET', undefined)
     expect((await call({})).statusCode).toBe(503)
     expect(ingest).not.toHaveBeenCalled()
   })
 
   it('refuses a missing or wrong bearer token', async () => {
-    process.env.CRON_SECRET = 's3cret'
+    vi.stubEnv('CRON_SECRET', 's3cret')
     expect((await call({})).statusCode).toBe(401)
     expect((await call({ authorization: 'Bearer nope' })).statusCode).toBe(401)
     expect(ingest).not.toHaveBeenCalled()
   })
 
   it('runs the ingest with the right token', async () => {
-    process.env.CRON_SECRET = 's3cret'
+    vi.stubEnv('CRON_SECRET', 's3cret')
     expect((await call({ authorization: 'Bearer s3cret' })).statusCode).toBe(200)
     expect(ingest).toHaveBeenCalledOnce()
   })
