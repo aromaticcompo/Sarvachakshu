@@ -20,14 +20,10 @@ async function body(req) {
 }
 const ipOf = req => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown'
 
-// Claims a TOTP time step so each code works once. Guest and owner codes come from different secrets,
-// so they keep separate tables.
-async function claimStep(kind, step) {
-  const claimed = kind === 'owner'
-    ? await sql`INSERT INTO owner_totp_used (step) VALUES (${step}) ON CONFLICT (step) DO NOTHING RETURNING step`
-    : await sql`INSERT INTO totp_used (step) VALUES (${step}) ON CONFLICT (step) DO NOTHING RETURNING step`
-  if (kind === 'owner') await sql`DELETE FROM owner_totp_used WHERE used_at < now() - interval '1 hour'`
-  else await sql`DELETE FROM totp_used WHERE used_at < now() - interval '1 hour'`
+// Owner and guest sign-ins claim the same TOTP time step.
+async function claimStep(step) {
+  const claimed = await sql`INSERT INTO totp_used (step) VALUES (${step}) ON CONFLICT (step) DO NOTHING RETURNING step`
+  await sql`DELETE FROM totp_used WHERE used_at < now() - interval '1 hour'`
   return claimed.length > 0
 }
 const isCode = v => /^\d{6}$/.test(String(v || ''))
@@ -62,18 +58,18 @@ export default async function handler(req, res) {
         const pw = process.env.OWNER_PASSWORD
         if (pw && typeof input.password === 'string' && safeEqual(input.password, pw)) {
           // Once an owner authenticator is linked, the password alone is not enough.
-          const ownerSecret = await getSetting('owner_totp_secret')
-          if (!ownerSecret) role = 'owner'
+          const secret = await getSetting('totp_secret')
+          if (!secret) role = 'owner'
           else if (isCode(input.code)) {
-            const step = verifyTotp(ownerSecret, String(input.code))
-            if (step !== null && await claimStep('owner', step)) role = 'owner'
+            const step = verifyTotp(secret, String(input.code))
+            if (step !== null && await claimStep(step)) role = 'owner'
           }
         }
       } else if (isCode(input.code)) {
         // The code comes from the owner's authenticator app (TOTP). Each code works once.
         const secret = await getSetting('totp_secret')
         const step = secret ? verifyTotp(secret, String(input.code)) : null
-        if (step !== null && await claimStep('guest', step)) { role = 'guest'; label = 'Authenticator code' }
+        if (step !== null && await claimStep(step)) { role = 'guest'; label = 'Authenticator code' }
       }
       if (!role) {
         // The failed attempt stays recorded; old rows are trimmed here.
@@ -101,36 +97,28 @@ export default async function handler(req, res) {
                                  WHERE role = 'guest' AND NOT revoked AND last_seen > now() - ${GUEST_IDLE_MS / 1000} * interval '1 second'
                                  ORDER BY last_seen DESC`
       return send(res, 200, { sessions: sessions.map(x => ({ ...x, id: x.id.slice(0, 8) })), guestIdleMinutes: GUEST_IDLE_MS / 60000,
-        authenticator: Boolean(await getSetting('totp_secret')),
-        ownerAuthenticator: Boolean(await getSetting('owner_totp_secret')) })
+        authenticator: Boolean(await getSetting('totp_secret')) })
     }
 
-    // Guest codes ('totp-*') and the owner's second factor ('owner-totp-*') use separate secrets.
-    if (action === 'totp-setup' || action === 'owner-totp-setup') {
-      // Creates a pending secret; it only replaces the active one after a correct code confirms the scan.
-      const owner = action === 'owner-totp-setup'
+    if (action === 'totp-setup') {
+      // The pending secret only replaces the active one after confirmation.
       const secret = newSecret()
-      await setSetting(owner ? 'owner_totp_pending' : 'totp_pending', secret)
-      return send(res, 200, { secret, otpauth: otpauthUrl(secret, owner ? 'owner sign-in' : 'guest codes') })
+      await setSetting('totp_pending', secret)
+      return send(res, 200, { secret, otpauth: otpauthUrl(secret, 'Access') })
     }
 
-    if (action === 'totp-confirm' || action === 'owner-totp-confirm') {
-      const owner = action === 'owner-totp-confirm'
+    if (action === 'totp-confirm') {
       const { code, currentCode } = await body(req)
-      if (owner) {
-        // Replacing a linked owner authenticator needs a code from the current one, so a stolen
-        // owner session can't swap in the thief's phone.
-        const current = await getSetting('owner_totp_secret')
-        if (current) {
-          const step = isCode(currentCode) ? verifyTotp(current, String(currentCode)) : null
-          if (step === null || !(await claimStep('owner', step))) return send(res, 400, { error: 'Enter a fresh code from your current owner authenticator.' })
-        }
-      }
-      const pendingKey = owner ? 'owner_totp_pending' : 'totp_pending'
-      const pending = await getSetting(pendingKey)
+      const pending = await getSetting('totp_pending')
       if (!pending || verifyTotp(pending, String(code || '')) === null) return send(res, 400, { error: 'That code does not match. Check the app and try again.' })
-      await setSetting(owner ? 'owner_totp_secret' : 'totp_secret', pending)
-      await sql`DELETE FROM auth_settings WHERE key = ${pendingKey}`
+
+      const current = await getSetting('totp_secret')
+      if (current) {
+        const step = isCode(currentCode) ? verifyTotp(current, String(currentCode)) : null
+        if (step === null || !(await claimStep(step))) return send(res, 400, { error: 'Enter a fresh code from your current owner authenticator.' })
+      }
+      await setSetting('totp_secret', pending)
+      await sql`DELETE FROM auth_settings WHERE key = 'totp_pending' AND value = ${pending}`
       return send(res, 200, { ok: true })
     }
 

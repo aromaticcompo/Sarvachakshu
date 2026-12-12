@@ -267,32 +267,15 @@ export function Modules() {
   </>
 }
 
-const AUTHENTICATORS = {
-  guest: {
-    title: 'Guest codes', prefix: 'totp', account: 'guest codes',
-    linkedText: 'To let someone in, open Google Authenticator, read the Sarvachakshu guest code and give it to them. It refreshes every 30 seconds.',
-    unlinkedText: 'Link your authenticator app once. Until then, nobody but you can get past the gate.',
-    doneText: 'Authenticator linked. The gate now accepts codes from your app.',
-  },
-  owner: {
-    title: 'Owner sign-in code', prefix: 'owner-totp', account: 'owner sign-in',
-    linkedText: 'Owner sign-in needs your password and a code from this authenticator entry. Never give these codes to guests.',
-    unlinkedText: 'Owner sign-in is password only. Link a separate authenticator entry so a leaked password is not enough.',
-    doneText: 'Owner code linked. From now on, owner sign-in asks for your password and a code.',
-  },
-}
-
-function AuthenticatorPanel({ kind, linked, post, onLinked }) {
-  const a = AUTHENTICATORS[kind]
+function AuthenticatorPanel({ linked, post, onLinked }) {
   const [setup, setSetup] = useState(null)
   const [qr, setQr] = useState('')
   const [confirm, setConfirm] = useState('')
   const [current, setCurrent] = useState('')
   const [msg, setMsg] = useState({ text: '', ok: false })
-  const needsCurrent = kind === 'owner' && linked
   const start = async () => {
     setMsg({ text: '', ok: false }); setConfirm(''); setCurrent('')
-    const result = await post(a.prefix + '-setup')
+    const result = await post('totp-setup')
     if (!result.ok) return setMsg({ text: result.error || 'Could not start setup.', ok: false })
     setSetup(result)
     const QR = await import('qrcode')
@@ -300,15 +283,17 @@ function AuthenticatorPanel({ kind, linked, post, onLinked }) {
   }
   const finish = async event => {
     event.preventDefault()
-    const result = await post(a.prefix + '-confirm', { code: confirm, currentCode: current })
+    const result = await post('totp-confirm', { code: confirm, currentCode: current })
     if (!result.ok) return setMsg({ text: result.error, ok: false })
-    setSetup(null); setQr(''); setMsg({ text: a.doneText, ok: true }); onLinked()
+    setSetup(null); setQr(''); setMsg({ text: 'Authenticator linked. Owner sign-in now requires your password and a code.', ok: true }); onLinked()
   }
   const digits = setter => e => setter(e.target.value.replace(/\D/g, '').slice(0, 6))
   return <section className="panel content-panel">
-    <h2><KeyRound size={16} /> {a.title} <span className={'code-status ' + (linked ? 'active' : 'expired')}>{linked ? 'Linked' : 'Not set up'}</span></h2>
+    <h2><KeyRound size={16} /> Owner authenticator <span className={'code-status ' + (linked ? 'active' : 'expired')}>{linked ? 'Linked' : 'Not set up'}</span></h2>
     {!setup && <>
-      <p className="muted">{linked ? a.linkedText : a.unlinkedText}</p>
+      <p className="muted">{linked
+        ? 'Use a code from this entry with your password to sign in. The same entry also generates guest codes for now.'
+        : 'Link your authenticator app to require a code for owner sign-in and enable guest access.'}</p>
       <button className="primary-button" onClick={start}>{linked ? 'Re-link to a new phone' : 'Set up authenticator'}</button>
     </>}
     {setup && <form className="totp-setup" onSubmit={finish}>
@@ -316,15 +301,15 @@ function AuthenticatorPanel({ kind, linked, post, onLinked }) {
         <li>Open <strong>Google Authenticator</strong>, tap <strong>+</strong>, then <strong>Scan a QR code</strong>.</li>
         <li>Scan this code:</li>
       </ol>
-      {qr && <img src={qr} alt={'QR code to add the Sarvachakshu ' + a.account + ' entry to Google Authenticator'} width="220" height="220" />}
-      <details><summary>Can’t scan? Enter the key manually</summary><code>{setup.secret.match(/.{1,4}/g).join(' ')}</code><small>Account: Sarvachakshu · {a.account} · Time-based</small></details>
+      {qr && <img src={qr} alt="QR code to add the Sarvachakshu entry to Google Authenticator" width="220" height="220" />}
+      <details><summary>Can’t scan? Enter the key manually</summary><code>{setup.secret.match(/.{1,4}/g).join(' ')}</code><small>Account: Sarvachakshu · Access · Time-based</small></details>
       <ol start="3"><li>Type the 6-digit code the app now shows for the new entry:</li></ol>
       <div className="access-form">
         <input value={confirm} onChange={digits(setConfirm)} inputMode="numeric" placeholder="123456" aria-label="Code from the new entry" />
-        {needsCurrent && <input value={current} onChange={digits(setCurrent)} inputMode="numeric" placeholder="Current code" aria-label="Code from your current owner entry" />}
-        <button className="primary-button" type="submit" disabled={confirm.length !== 6 || (needsCurrent && current.length !== 6)}>Confirm</button>
+        {linked && <input value={current} onChange={digits(setCurrent)} inputMode="numeric" placeholder="Current code" aria-label="Code from your current owner entry" />}
+        <button className="primary-button" type="submit" disabled={confirm.length !== 6 || (linked && current.length !== 6)}>Confirm</button>
       </div>
-      {needsCurrent && <p className="muted">To replace a linked owner entry, also type a fresh code from the current one.</p>}
+      {linked && <p className="muted">To replace a linked owner entry, also type a fresh code from the current one.</p>}
       <button type="button" className="link-button" onClick={() => { setSetup(null); setQr('') }}>Cancel</button>
       {linked && <p className="muted">Your current phone keeps working until you confirm the new one.</p>}
     </form>}
@@ -333,7 +318,7 @@ function AuthenticatorPanel({ kind, linked, post, onLinked }) {
 }
 
 export function Access() {
-  const [data, setData] = useState({ sessions: [], guestIdleMinutes: 15, authenticator: false, ownerAuthenticator: false })
+  const [data, setData] = useState({ sessions: [], guestIdleMinutes: 15, authenticator: false })
   const load = () => fetch('/api/auth?action=sessions', { cache: 'no-store' }).then(r => r.json()).then(setData).catch(() => {})
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t) }, [])
   const post = (action, payload = {}) => fetch('/api/auth?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(async r => ({ ok: r.ok, ...(await r.json()) }))
@@ -341,8 +326,7 @@ export function Access() {
   return <>
     <PageHeading title="Access control" description={'Guests get in with the current 6-digit code from your Google Authenticator app. Each code works once; guest sessions end after ' + data.guestIdleMinutes + ' minutes of inactivity.'} />
     <div className="access-grid">
-      <AuthenticatorPanel kind="guest" linked={data.authenticator} post={post} onLinked={load} />
-      <AuthenticatorPanel kind="owner" linked={data.ownerAuthenticator} post={post} onLinked={load} />
+      <AuthenticatorPanel linked={data.authenticator} post={post} onLinked={load} />
       <section className="panel content-panel">
         <h2><UserX size={16} /> Active guest sessions <span className="count">{data.sessions.length}</span></h2>
         {!data.sessions.length && <p className="muted">No guests are signed in.</p>}

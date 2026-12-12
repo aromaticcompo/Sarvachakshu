@@ -56,7 +56,6 @@ async function createTables() {
     expires_at timestamptz NOT NULL, used_at timestamptz, revoked boolean NOT NULL DEFAULT false)`
   await sql`CREATE TABLE IF NOT EXISTS auth_settings (key text PRIMARY KEY, value text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`
   await sql`CREATE TABLE IF NOT EXISTS totp_used (step bigint PRIMARY KEY, used_at timestamptz NOT NULL DEFAULT now())`
-  await sql`CREATE TABLE IF NOT EXISTS owner_totp_used (step bigint PRIMARY KEY, used_at timestamptz NOT NULL DEFAULT now())`
   await sql`CREATE TABLE IF NOT EXISTS auth_attempts (ip text NOT NULL, at timestamptz NOT NULL DEFAULT now())`
   await sql`ALTER TABLE auth_attempts ADD COLUMN IF NOT EXISTS id bigserial`
   await sql`ALTER TABLE auth_attempts ADD COLUMN IF NOT EXISTS kind text`

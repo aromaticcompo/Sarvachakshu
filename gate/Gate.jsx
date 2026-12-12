@@ -115,7 +115,7 @@ export default function Gate() {
 
       {owner && <form onSubmit={event => { event.preventDefault(); if (!busy) submit('owner', { password, code: ownerCode }) }}>
         <h1>Owner sign-in</h1>
-        <p className="sub">Sign in with the owner password and, once it is linked, the code from your owner authenticator.</p>
+        <p className="sub">Sign in with the owner password. Once you link an authenticator, enter the 6-digit code from your authenticator app too.</p>
         <input className="pw" ref={passwordBox} type="password" name="password" autoComplete="current-password"
           placeholder="Owner password" aria-label="Owner password" value={password} onChange={event => setPassword(event.target.value)} />
         <input className="pw" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
